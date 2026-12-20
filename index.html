@@ -500,12 +500,31 @@
     .codex-trait strong, .codex-counter strong { color: var(--fg); }
     .codex-counter { color: #10b981; }
     .codex-note { color: var(--muted); }
-    .codex-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .codex-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
     .codex-footer-hint { font-size: 12px; color: var(--muted); }
+    .codex-footer-hint.ok { color: #10b981; }
+    .codex-footer-hint.err { color: #f87171; }
+    .save-code-row { display: flex; align-items: center; gap: 8px; width: 100%; }
+    .save-code-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      letter-spacing: 0.03em;
+    }
+    .save-code-input:focus { outline: none; border-color: var(--primary); }
+    .save-code-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
     @media (max-width: 720px) {
       .codex-grid { grid-template-columns: 1fr; padding: 10px 12px; }
       .codex-tabs { padding: 8px 12px; }
       .codex-footer { padding: 10px 12px; }
+      .save-code-row { flex-wrap: wrap; }
+      .save-code-input { flex: 1 1 100%; }
     }
     @media (max-width: 480px) {
       .app-shell { padding: 8px 10px 14px; gap: 8px; }
@@ -731,8 +750,15 @@
       </div>
       <div id="codex-content" class="codex-grid"></div>
       <div class="codex-footer">
-        <span class="codex-footer-hint">存档保存在当前浏览器本地</span>
-        <button id="btn-reset-save" type="button" class="btn btn-sell">重置图鉴与星级存档</button>
+        <div class="save-code-row">
+          <input id="save-code-input" type="text" class="save-code-input" placeholder="粘贴 36 进制存档码（BP1-...）" autocomplete="off" spellcheck="false" aria-label="存档码">
+          <button id="btn-export-save" type="button" class="btn">导出存档码</button>
+          <button id="btn-import-save" type="button" class="btn btn-primary">导入合并</button>
+        </div>
+        <div class="save-code-meta">
+          <span id="save-code-status" class="codex-footer-hint">本地自动存档；存档码含星级、最高分、图鉴与击杀数（不含战斗中途）</span>
+          <button id="btn-reset-save" type="button" class="btn btn-sell">重置图鉴与星级存档</button>
+        </div>
       </div>
     </div>
   </div>
@@ -969,6 +995,111 @@
       }
       function getUnlockedCount() {
         return Object.keys(ENEMY_DEFS).filter((id) => !!saveData.seenEnemies[id]).length;
+      }
+
+      // --- Base36 Save Code (BP1: stars + seenEnemies + bestScore + enemyKills) ---
+      const SAVE_CODE_VERSION = "BP1";
+      function computeSaveChecksum(str) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < str.length; i++) {
+          h ^= str.charCodeAt(i);
+          h = Math.imul(h, 16777619) >>> 0;
+        }
+        return (h % 46656).toString(36).toUpperCase().padStart(3, "0");
+      }
+      function encodeIntList36(values) {
+        const list = values.map((v) => Math.max(0, Math.floor(Number(v) || 0)));
+        let end = list.length;
+        while (end > 1 && list[end - 1] === 0) end--;
+        return list.slice(0, end).map((v) => v.toString(36).toUpperCase()).join(".");
+      }
+      function decodeIntList36(segment, expectedLen) {
+        if (!segment || typeof segment !== "string") return null;
+        const parts = segment.split(".");
+        if (parts.length > expectedLen) return null;
+        const out = new Array(expectedLen).fill(0);
+        for (let i = 0; i < parts.length; i++) {
+          const token = parts[i];
+          if (!/^[0-9A-Z]+$/.test(token)) return null;
+          const n = parseInt(token, 36);
+          if (!Number.isSafeInteger(n) || n < 0) return null;
+          out[i] = n;
+        }
+        return out;
+      }
+      function encodeSaveCode() {
+        const stageIds = STAGES.map((s) => s.id);
+        const enemyIds = Object.keys(ENEMY_DEFS);
+        let starsPacked = 0;
+        for (let i = 0; i < stageIds.length; i++) {
+          const st = Math.max(0, Math.min(3, Math.floor(Number(saveData.stars[stageIds[i]]) || 0)));
+          starsPacked |= (st << (i * 2));
+        }
+        let seenMask = 0;
+        for (let i = 0; i < enemyIds.length; i++) {
+          const id = enemyIds[i];
+          if (saveData.seenEnemies[id] || (saveData.enemyKills[id] || 0) > 0) {
+            seenMask |= (1 << i);
+          }
+        }
+        const scores36 = encodeIntList36(stageIds.map((id) => saveData.bestScore[id] || 0));
+        const kills36 = encodeIntList36(enemyIds.map((id) => saveData.enemyKills[id] || 0));
+        const body = `${SAVE_CODE_VERSION}-${starsPacked.toString(36).toUpperCase()}-${seenMask.toString(36).toUpperCase()}-${scores36}-${kills36}`;
+        return `${body}-${computeSaveChecksum(body)}`;
+      }
+      function importSaveCode(raw) {
+        const cleaned = String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+        if (!cleaned) return { ok: false, error: "请先粘贴存档码" };
+        const parts = cleaned.split("-");
+        if (parts.length !== 6) return { ok: false, error: "存档码格式无效（段数不匹配）" };
+        const [ver, starsTok, seenTok, scoresTok, killsTok, checkTok] = parts;
+        if (ver !== SAVE_CODE_VERSION) return { ok: false, error: `不支持的存档版本：${ver}` };
+        const body = `${ver}-${starsTok}-${seenTok}-${scoresTok}-${killsTok}`;
+        if (checkTok !== computeSaveChecksum(body)) return { ok: false, error: "校验码不匹配，可能复制漏字或被改动" };
+        if (!/^[0-9A-Z]+$/.test(starsTok) || !/^[0-9A-Z]+$/.test(seenTok)) {
+          return { ok: false, error: "存档码包含非法字符" };
+        }
+        const stageIds = STAGES.map((s) => s.id);
+        const enemyIds = Object.keys(ENEMY_DEFS);
+        const starsPacked = parseInt(starsTok, 36);
+        const seenMask = parseInt(seenTok, 36);
+        const maxStarsPacked = (1 << (stageIds.length * 2)) - 1;
+        const maxSeenMask = (1 << enemyIds.length) - 1;
+        if (!Number.isSafeInteger(starsPacked) || starsPacked < 0 || starsPacked > maxStarsPacked) {
+          return { ok: false, error: "星级数据超出范围" };
+        }
+        if (!Number.isSafeInteger(seenMask) || seenMask < 0 || seenMask > maxSeenMask) {
+          return { ok: false, error: "图鉴数据超出范围" };
+        }
+        const scores = decodeIntList36(scoresTok, stageIds.length);
+        const kills = decodeIntList36(killsTok, enemyIds.length);
+        if (!scores || !kills) return { ok: false, error: "最高分或击杀数数据格式错误" };
+
+        const prevStars = getTotalStars();
+        const prevSeen = getUnlockedCount();
+        for (let i = 0; i < stageIds.length; i++) {
+          const id = stageIds[i];
+          const st = (starsPacked >> (i * 2)) & 3;
+          if (st > (saveData.stars[id] || 0)) saveData.stars[id] = st;
+          if (scores[i] > (saveData.bestScore[id] || 0)) saveData.bestScore[id] = scores[i];
+        }
+        for (let i = 0; i < enemyIds.length; i++) {
+          const id = enemyIds[i];
+          if (kills[i] > (saveData.enemyKills[id] || 0)) saveData.enemyKills[id] = kills[i];
+          if (((seenMask >> i) & 1) === 1 || (saveData.enemyKills[id] || 0) > 0) {
+            saveData.seenEnemies[id] = true;
+          }
+        }
+        persistSave();
+        const totalStars = getTotalStars();
+        const totalSeen = getUnlockedCount();
+        return {
+          ok: true,
+          totalStars,
+          totalSeen,
+          addedStars: Math.max(0, totalStars - prevStars),
+          addedSeen: Math.max(0, totalSeen - prevSeen)
+        };
       }
 
       // --- Theme Palette Sync ---
@@ -2671,6 +2802,10 @@
         codexTabTowers: document.getElementById("codex-tab-towers"),
         codexContent: document.getElementById("codex-content"),
         btnCloseCodex: document.getElementById("btn-close-codex"),
+        saveCodeInput: document.getElementById("save-code-input"),
+        btnExportSave: document.getElementById("btn-export-save"),
+        btnImportSave: document.getElementById("btn-import-save"),
+        saveCodeStatus: document.getElementById("save-code-status"),
         btnResetSave: document.getElementById("btn-reset-save"),
         hudGold: document.getElementById("hud-gold"),
         hudHp: document.getElementById("hud-hp"),
@@ -3164,6 +3299,64 @@
         if (els.codexTabEnemies) els.codexTabEnemies.addEventListener("click", () => { sound.unlock(); switchCodexTab("enemies"); });
         if (els.codexTabTerrain) els.codexTabTerrain.addEventListener("click", () => { sound.unlock(); switchCodexTab("terrain"); });
         if (els.codexTabTowers) els.codexTabTowers.addEventListener("click", () => { sound.unlock(); switchCodexTab("towers"); });
+        const setSaveCodeStatus = (msg, kind = "") => {
+          if (!els.saveCodeStatus) return;
+          els.saveCodeStatus.textContent = msg;
+          els.saveCodeStatus.classList.remove("ok", "err");
+          if (kind) els.saveCodeStatus.classList.add(kind);
+        };
+        const handleExportSave = () => {
+          sound.unlock();
+          const code = encodeSaveCode();
+          if (els.saveCodeInput) {
+            els.saveCodeInput.value = code;
+            els.saveCodeInput.focus();
+            els.saveCodeInput.select();
+            try { els.saveCodeInput.setSelectionRange(0, code.length); } catch (_) { /* ignore */ }
+          }
+          const copyFallback = () => {
+            let copied = false;
+            try { copied = document.execCommand && document.execCommand("copy"); } catch (_) { /* ignore */ }
+            if (copied) {
+              setSaveCodeStatus(`已生成并复制存档码（${code.length} 字符）`, "ok");
+              showToast("存档码已复制到剪贴板");
+            } else {
+              setSaveCodeStatus(`已生成存档码（${code.length} 字符），请长按或 Ctrl+C 复制`, "ok");
+              showToast("存档码已生成");
+            }
+          };
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard.writeText(code).then(() => {
+              setSaveCodeStatus(`已生成并复制存档码（${code.length} 字符）`, "ok");
+              showToast("存档码已复制到剪贴板");
+            }).catch(copyFallback);
+          } else {
+            copyFallback();
+          }
+        };
+        const handleImportSave = () => {
+          sound.unlock();
+          const raw = els.saveCodeInput ? els.saveCodeInput.value : "";
+          const res = importSaveCode(raw);
+          if (!res.ok) {
+            setSaveCodeStatus(res.error, "err");
+            showToast(res.error);
+            return;
+          }
+          renderCodexModal();
+          if (els.stageModal && !els.stageModal.classList.contains("hidden")) renderStageModal();
+          updateUI();
+          const msg = `已合并导入：★ ${res.totalStars}/${STAGES.length * 3} · 图鉴 ${res.totalSeen}/${Object.keys(ENEMY_DEFS).length}`;
+          setSaveCodeStatus(msg, "ok");
+          showToast(msg);
+        };
+        if (els.btnExportSave) els.btnExportSave.addEventListener("click", handleExportSave);
+        if (els.btnImportSave) els.btnImportSave.addEventListener("click", handleImportSave);
+        if (els.saveCodeInput) {
+          els.saveCodeInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); handleImportSave(); }
+          });
+        }
         if (els.btnResetSave) {
           els.btnResetSave.addEventListener("click", () => {
             sound.unlock();
