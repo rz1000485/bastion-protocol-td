@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>铁壁防线 · Bastion Protocol</title>
-  <meta name="description" content="零外部依赖、零美术素材的离线单文件 HTML5 Canvas 战术塔防游戏，内置 3 张地图、5 种可升级炮塔、轨道轰炸技能、6 种敌人与无尽模式。" />
+  <meta name="description" content="HTML5 八关战役战术塔防：能量增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
   <meta property="og:title" content="铁壁防线 · Bastion Protocol" />
-  <meta property="og:description" content="HTML5 战术塔防：3 张地图、5 种可升级炮塔、轨道轰炸与无尽模式，微信点开即玩。" />
+  <meta property="og:description" content="8 大关卡战役塔防：增幅台、晶簇、跃迁门、暴风雪/电磁风暴与护盾/裂殖新敌军，微信点开即玩！" />
   <style>
     :root {
       --bg: #14181e;
@@ -93,7 +93,7 @@
       padding-top: 8px;
       border-top: 1px solid var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; }
     h1 {
       margin: 0;
       font-size: 18px;
@@ -105,31 +105,19 @@
       position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
       overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
     }
-    select#map-select {
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--surface);
-      color: var(--fg);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 10px;
-      cursor: pointer;
-      outline: none;
-    }
-    select#map-select:focus { border-color: var(--primary); }
     .hud-stats {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 16px;
+      gap: 6px 14px;
       font-size: 14px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
-    .stat-item { display: inline-flex; align-items: center; gap: 6px; }
+    .stat-item { display: inline-flex; align-items: center; gap: 5px; }
     .stat-label { font-size: 12px; font-weight: 500; color: var(--muted); }
     .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
-    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
     .btn {
       font-family: inherit;
       font-size: 12px;
@@ -143,7 +131,7 @@
       cursor: pointer;
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
-      transition: transform 120ms ease, background-color 140ms ease, opacity 140ms ease;
+      transition: transform 120ms ease, background-color 140ms ease, opacity 140ms ease, border-color 140ms ease;
     }
     .btn:hover:not(:disabled) { background: var(--secondary-hover); }
     .btn:active:not(:disabled) { transform: scale(0.97); }
@@ -160,10 +148,34 @@
       border-color: rgba(239, 68, 68, 0.35);
     }
     .btn-sell:hover:not(:disabled) { background: rgba(220, 38, 38, 0.24); }
+    .stage-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-color: rgba(217, 119, 6, 0.5);
+    }
+    .weather-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .weather-badge.active-blizzard { color: #06b6d4; border-color: #06b6d4; background: rgba(6, 182, 212, 0.12); }
+    .weather-badge.active-ionstorm { color: #eab308; border-color: #eab308; background: rgba(234, 179, 8, 0.14); }
     .wave-preview {
       font-size: 12px;
       color: var(--muted);
-      max-width: 320px;
+      max-width: 300px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -190,13 +202,17 @@
       transform: translateX(-50%);
       padding: 5px 12px;
       border-radius: 8px;
-      background: rgba(15, 23, 42, 0.86);
+      background: rgba(15, 23, 42, 0.88);
       color: #f8fafc;
       font-size: 12px;
       font-weight: 600;
       opacity: 0;
       transition: opacity 200ms ease;
       white-space: nowrap;
+      max-width: 92%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 4;
     }
     .overlay {
       position: absolute;
@@ -207,7 +223,76 @@
       align-items: center;
       justify-content: center;
       padding: 16px;
+      z-index: 10;
     }
+    .modal-backdrop {
+      position: fixed;
+      top: 0; right: 0; bottom: 0; left: 0;
+      background: rgba(11, 16, 21, 0.8);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      z-index: 40;
+    }
+    .stage-modal-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 940px;
+      width: 100%;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.42);
+    }
+    .stage-modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .stage-modal-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .stage-modal-meta { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .stage-grid {
+      padding: 14px 18px 18px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .stage-card {
+      font-family: inherit;
+      text-align: left;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      color: var(--fg);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 120ms ease, border-color 140ms ease;
+    }
+    .stage-card:hover { transform: translateY(-2px); border-color: #d97706; }
+    .stage-card.active { border-color: #f59e0b; box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45); }
+    .stage-thumb {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 10;
+      border-radius: 8px;
+      display: block;
+      border: 1px solid var(--border);
+    }
+    .stage-card-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .stage-card-row { font-size: 12px; color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 4px; font-variant-numeric: tabular-nums; }
+    .stage-tag { font-size: 12px; color: var(--fg); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stars-gold { color: #eab308; letter-spacing: 0.04em; }
     .noscript-overlay {
       position: absolute;
       top: 0; right: 0; bottom: 0; left: 0;
@@ -217,6 +302,7 @@
       justify-content: center;
       padding: 20px;
       text-align: left;
+      z-index: 20;
     }
     .noscript-card {
       background: var(--card);
@@ -230,29 +316,25 @@
       color: var(--fg);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
     }
-    .noscript-card h2 {
-      margin: 0 0 8px;
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--fg);
-    }
+    .noscript-card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 700; color: var(--fg); }
     .noscript-card p { margin: 6px 0; color: var(--muted); }
     .noscript-card strong { color: var(--fg); }
     .overlay-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      max-width: 380px;
+      max-width: 400px;
       width: 100%;
       padding: 20px;
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
     }
     .overlay-card h2 { margin: 0; font-size: 22px; font-weight: 700; }
     .overlay-card p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+    .overlay-stars { font-size: 24px; letter-spacing: 0.15em; color: #eab308; line-height: 1.2; }
     .overlay-stats {
       display: flex;
       justify-content: center;
@@ -327,14 +409,9 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .inspector-empty {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.55;
-      padding: 4px 0;
-    }
+    .inspector-empty { font-size: 12px; color: var(--muted); line-height: 1.55; padding: 4px 0; }
     .inspector-empty strong { color: var(--fg); }
-    .kbd-row { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; }
+    .kbd-row { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
     kbd {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 12px;
@@ -346,7 +423,7 @@
     }
     .insp-panel { display: flex; flex-direction: column; gap: 8px; }
     .insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .insp-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 700; }
+    .insp-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
     .badge {
       font-size: 12px;
       font-weight: 600;
@@ -355,7 +432,9 @@
       background: var(--surface);
       border: 1px solid var(--border);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
+    .badge-boost { color: #f59e0b; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
     .insp-stats {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -371,51 +450,40 @@
     }
     .insp-cell .lbl { color: var(--muted); }
     .insp-cell .val { font-weight: 700; margin-top: 1px; }
-    .insp-perk {
-      font-size: 12px;
-      color: var(--muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .insp-actions {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 6px;
-    }
+    .insp-perk { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .insp-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     .insp-actions .btn { padding: 7px 6px; overflow: hidden; text-overflow: ellipsis; }
     .legend {
       padding: 8px 12px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px 16px;
+      gap: 6px 14px;
       font-size: 12px;
       color: var(--muted);
     }
     .legend-title { font-weight: 600; color: var(--fg); }
-    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
     .swatch { width: 10px; height: 10px; display: inline-block; flex-shrink: 0; }
     .swatch.round { border-radius: 999px; }
     .swatch.sq { border-radius: 2px; }
     .swatch.diamond { border-radius: 2px; transform: rotate(45deg); }
+    .swatch.shield { border-radius: 999px; border: 2px solid #38bdf8; }
     .swatch.boss { width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid #facc15; }
     @media (max-width: 960px) {
       .bottom-grid { grid-template-columns: 1fr; }
+      .stage-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 720px) {
       .wave-preview { display: none; }
-      .tower-strip {
-        display: flex;
-        overflow-x: auto;
-        padding-bottom: 4px;
-      }
+      .tower-strip { display: flex; overflow-x: auto; padding-bottom: 4px; }
       .tower-card { flex: 0 0 132px; }
     }
     @media (max-width: 480px) {
       .app-shell { padding: 8px 10px 14px; gap: 8px; }
       h1 { font-size: 16px; }
       .header { padding: 10px 12px; }
+      .stage-grid { grid-template-columns: 1fr; padding: 10px 12px 14px; }
     }
   </style>
 </head>
@@ -425,12 +493,23 @@
       <div class="header-row">
         <div class="brand">
           <h1>铁壁防线 · Bastion Protocol</h1>
-          <label class="sr-only" for="map-select">选择地图</label>
-          <select id="map-select">
-            <option value="serpent">地图 1 · 峡谷折返</option>
-            <option value="twin">地图 2 · 双路合流</option>
-            <option value="spiral">地图 3 · 螺旋要塞</option>
+          <label class="sr-only" for="map-select">选择关卡</label>
+          <select id="map-select" class="sr-only" aria-hidden="true" tabindex="-1">
+            <option value="stage1">第 1 关：峡谷前哨</option>
+            <option value="stage2">第 2 关：双路合流</option>
+            <option value="stage3">第 3 关：晶矿盆地</option>
+            <option value="stage4">第 4 关：螺旋要塞</option>
+            <option value="stage5">第 5 关：极寒冻土</option>
+            <option value="stage6">第 6 关：量子裂隙</option>
+            <option value="stage7">第 7 关：雷暴前线</option>
+            <option value="stage8">第 8 关：终焉星环</option>
           </select>
+          <button id="btn-stage-modal" type="button" class="btn stage-trigger">
+            <span id="stage-btn-label">战役选关 · 第 1 关</span>
+            <span class="stars-gold" id="hud-stars">★ 0/24</span>
+            <span>▾</span>
+          </button>
+          <span id="weather-badge" class="weather-badge hidden">天气正常</span>
         </div>
 
         <div class="hud-stats">
@@ -447,7 +526,7 @@
           <div class="stat-item" title="当前波次">
             <span class="dot" style="background:#06b6d4"></span>
             <span class="stat-label">波次</span>
-            <span id="hud-wave">0/12</span>
+            <span id="hud-wave">0/10</span>
           </div>
           <div class="stat-item" title="积分">
             <span class="dot" style="background:#10b981"></span>
@@ -490,16 +569,18 @@
 
         <div id="end-overlay" class="overlay hidden">
           <div class="overlay-card">
-            <h2 id="end-title">战役胜利</h2>
+            <h2 id="end-title">关卡胜利</h2>
+            <div id="end-stars" class="overlay-stars hidden">★★★</div>
             <p id="end-subtitle"></p>
             <div class="overlay-stats">
-              <div><div class="lbl">到达波次</div><div id="end-wave" class="val">12</div></div>
+              <div><div class="lbl">到达波次</div><div id="end-wave" class="val">10</div></div>
               <div><div class="lbl">歼灭敌军</div><div id="end-kills" class="val">0</div></div>
               <div><div class="lbl">总积分</div><div id="end-score" class="val">0</div></div>
             </div>
             <div class="btn-group" style="justify-content:center;">
+              <button id="btn-next-stage" type="button" class="btn btn-primary hidden">下一关 →</button>
               <button id="btn-endless" type="button" class="btn btn-success hidden">进入无尽模式</button>
-              <button id="btn-overlay-restart" type="button" class="btn btn-primary">重新开始</button>
+              <button id="btn-overlay-restart" type="button" class="btn">重新开始</button>
             </div>
           </div>
         </div>
@@ -509,7 +590,7 @@
         <div class="panel box">
           <div class="box-head">
             <h2>防御塔部署（快捷键 1–5）</h2>
-            <span id="build-hint" class="build-hint">点击空地建造，点击炮塔检视</span>
+            <span id="build-hint" class="build-hint">点击空地/增幅台建造，点击晶簇标记集火</span>
           </div>
           <div class="tower-strip">
             <button id="tower-select-vulcan" data-tower="vulcan" type="button" class="tower-card">
@@ -530,12 +611,12 @@
             <button id="tower-select-tesla" data-tower="tesla" type="button" class="tower-card">
               <div class="tower-card-top"><span>4 电弧磁暴塔</span><span class="dot" style="background:#eab308"></span></div>
               <div class="tower-cost" style="color:#ca8a04">165 金</div>
-              <div class="tower-desc">连锁闪电 · 无视护甲</div>
+              <div class="tower-desc">连锁电弧 · 破盾</div>
             </button>
             <button id="tower-select-railgun" data-tower="railgun" type="button" class="tower-card">
               <div class="tower-card-top"><span>5 苍穹电磁炮</span><span class="dot" style="background:#10b981"></span></div>
               <div class="tower-cost" style="color:#059669">220 金</div>
-              <div class="tower-desc">超远穿透 · 真实伤害</div>
+              <div class="tower-desc">超远穿透 · 破盾</div>
             </button>
           </div>
         </div>
@@ -543,7 +624,7 @@
         <div class="panel box" style="display:flex;flex-direction:column;justify-content:center;">
           <div id="inspector-empty" class="inspector-empty">
             <div style="margin-bottom:4px;"><strong>战术面板</strong></div>
-            选择已部署炮塔可升级至 <strong>Lv.3</strong>、切换瞄准目标（最前/最强/残血/最近）或出售返还 <strong>75%</strong> 金币。
+            选择已部署炮塔可升级至 <strong>Lv.3</strong>、切换瞄准目标或出售返还 <strong>75%</strong>。点击 <strong>晶簇</strong> 可标记集火（仅战斗波次中攻击），踩上 <strong>增幅台</strong> 伤害 +25% / 射程 +15%。
             <div class="kbd-row">
               <span><kbd>Q</kbd> 轰炸</span>
               <span><kbd>U</kbd> 升级</span>
@@ -558,6 +639,7 @@
                 <span id="insp-dot" class="dot"></span>
                 <span id="insp-name">哨戒机炮</span>
                 <span id="insp-level" class="badge">Lv.1</span>
+                <span id="insp-boost" class="badge badge-boost hidden">增幅</span>
               </div>
               <span id="insp-kills" style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;">击杀 0</span>
             </div>
@@ -577,15 +659,31 @@
       </section>
 
       <section class="panel legend">
-        <span class="legend-title">敌军情报</span>
-        <span class="legend-item"><span class="swatch sq" style="background:#f87171"></span>斥候(高速)</span>
-        <span class="legend-item"><span class="swatch round" style="background:#d97706"></span>步战(轻甲)</span>
+        <span class="legend-title">敌军与机关</span>
+        <span class="legend-item"><span class="swatch sq" style="background:#f87171"></span>斥候</span>
+        <span class="legend-item"><span class="swatch round" style="background:#d97706"></span>步战</span>
         <span class="legend-item"><span class="swatch sq" style="background:#dc2626"></span>壁垒(重甲10)</span>
-        <span class="legend-item"><span class="swatch diamond" style="background:#fb923c"></span>猎手(疾行)</span>
-        <span class="legend-item"><span class="swatch round" style="background:#22c55e"></span>母体(治疗脉冲)</span>
-        <span class="legend-item"><span class="swatch boss" style="background:#991b1b"></span>泰坦(领主Boss)</span>
+        <span class="legend-item"><span class="swatch diamond" style="background:#fb923c"></span>猎手</span>
+        <span class="legend-item"><span class="swatch round" style="background:#22c55e"></span>母体(治疗)</span>
+        <span class="legend-item"><span class="swatch shield" style="background:#0284c7"></span>护盾先锋(电/光2.2×)</span>
+        <span class="legend-item"><span class="swatch round" style="background:#ca8a04"></span>裂殖母虫(亡裂×2)</span>
+        <span class="legend-item"><span class="swatch boss" style="background:#991b1b"></span>泰坦Boss</span>
       </section>
     </main>
+  </div>
+
+  <!-- Campaign Stage Select Modal -->
+  <div id="stage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stage-modal-title">
+    <div class="stage-modal-card">
+      <div class="stage-modal-head">
+        <div>
+          <h2 id="stage-modal-title">战役选关 · 8 大战术防区</h2>
+          <div class="stage-modal-meta">全部关卡均可直接挑战 · 满分守城 3★ / 残血≥12 为 2★ / 通关 1★ · 总进度：<span id="modal-total-stars" class="stars-gold">★ 0/24</span></div>
+        </div>
+        <button id="btn-close-stage-modal" type="button" class="btn">关闭</button>
+      </div>
+      <div id="stage-grid" class="stage-grid"></div>
+    </div>
   </div>
 
   <script>
@@ -598,37 +696,138 @@
       const ROWS = 10;
       const TILE = 60;
       const MAX_CORE_HP = 20;
-      const START_GOLD = 260;
       const SELL_RATIO = 0.75;
       const ORBITAL_COOLDOWN = 22;
       const ORBITAL_RADIUS = 95;
       const ORBITAL_DELAY = 0.5;
+      const SAVE_KEY = "bastion_td_save_v2";
       const TARGET_MODES = ["first", "strong", "weak", "close"];
       const TARGET_LABELS = { first: "最前", strong: "最强", weak: "残血", close: "最近" };
 
-      const MAPS = {
-        serpent: {
-          id: "serpent",
-          name: "峡谷折返",
-          paths: [[[0, 2], [4, 2], [4, 7], [9, 7], [9, 2], [13, 2], [13, 6], [15, 6]]],
-          obstacles: [[1, 6], [2, 6], [6, 4], [7, 4], [11, 5], [14, 1]]
+      const BIOME_PALETTES = {
+        desert: {
+          name: "荒漠岩峡",
+          dark:  { groundA: "#28231d", groundB: "#2d2720", pathOuter: "#14110e", pathInner: "#3b3024", pathDash: "rgba(245, 158, 11, 0.34)", obstacleFill: "#473b2f", obstacleTop: "#5c4d3e", obstacleStroke: "#1b1611" },
+          light: { groundA: "#e8dfd2", groundB: "#dfd4c4", pathOuter: "#a89882", pathInner: "#c9baa3", pathDash: "rgba(255, 251, 235, 0.65)", obstacleFill: "#9e8d77", obstacleTop: "#bfb09b", obstacleStroke: "#786956" }
         },
-        twin: {
-          id: "twin",
-          name: "双路合流",
+        steel: {
+          name: "钢铁防区",
+          dark:  { groundA: "#1e242b", groundB: "#232a32", pathOuter: "#0f1419", pathInner: "#19212a", pathDash: "rgba(245, 158, 11, 0.30)", obstacleFill: "#2f3944", obstacleTop: "#3f4c5a", obstacleStroke: "#141920" },
+          light: { groundA: "#e2e5e9", groundB: "#d7dce2", pathOuter: "#94a0ad", pathInner: "#b8c2cd", pathDash: "rgba(255, 251, 235, 0.62)", obstacleFill: "#8994a0", obstacleTop: "#aab4bf", obstacleStroke: "#64707d" }
+        },
+        basin: {
+          name: "翡翠矿脉",
+          dark:  { groundA: "#1b2621", groundB: "#202d27", pathOuter: "#0e1512", pathInner: "#182721", pathDash: "rgba(16, 185, 129, 0.36)", obstacleFill: "#2b3c35", obstacleTop: "#3a5047", obstacleStroke: "#111a16" },
+          light: { groundA: "#dbe6df", groundB: "#d0ddd5", pathOuter: "#8da396", pathInner: "#b0c4b8", pathDash: "rgba(236, 253, 245, 0.68)", obstacleFill: "#7f9688", obstacleTop: "#a0b5a8", obstacleStroke: "#5c7265" }
+        },
+        volcanic: {
+          name: "熔岩黑曜",
+          dark:  { groundA: "#241d1b", groundB: "#2a211e", pathOuter: "#130d0b", pathInner: "#331e18", pathDash: "rgba(249, 115, 22, 0.38)", obstacleFill: "#3d2c28", obstacleTop: "#523a34", obstacleStroke: "#17100e" },
+          light: { groundA: "#e6dcd8", groundB: "#ddd0cb", pathOuter: "#a6897f", pathInner: "#c4aaa0", pathDash: "rgba(255, 237, 213, 0.65)", obstacleFill: "#947a71", obstacleTop: "#b39990", obstacleStroke: "#6d574f" }
+        },
+        tundra: {
+          name: "极地冰原",
+          dark:  { groundA: "#1b252e", groundB: "#202c36", pathOuter: "#0e161d", pathInner: "#192936", pathDash: "rgba(56, 189, 248, 0.38)", obstacleFill: "#2d404f", obstacleTop: "#42596b", obstacleStroke: "#121b22" },
+          light: { groundA: "#dce7ef", groundB: "#d0dee8", pathOuter: "#8ca4b5", pathInner: "#b3c7d6", pathDash: "rgba(240, 249, 255, 0.72)", obstacleFill: "#7f99ab", obstacleTop: "#a3b9c9", obstacleStroke: "#5d7688" }
+        },
+        cyber: {
+          name: "深空甲板",
+          dark:  { groundA: "#162229", groundB: "#1a2830", pathOuter: "#0b1318", pathInner: "#132934", pathDash: "rgba(6, 182, 212, 0.38)", obstacleFill: "#243b46", obstacleTop: "#33515f", obstacleStroke: "#0d181e" },
+          light: { groundA: "#d8e7ea", groundB: "#cce0e4", pathOuter: "#7fa0a8", pathInner: "#a9c5cb", pathDash: "rgba(236, 254, 255, 0.72)", obstacleFill: "#72949c", obstacleTop: "#97b4bc", obstacleStroke: "#527178" }
+        },
+        storm: {
+          name: "风暴高地",
+          dark:  { groundA: "#1b2424", groundB: "#202b2a", pathOuter: "#0d1414", pathInner: "#192727", pathDash: "rgba(234, 179, 8, 0.36)", obstacleFill: "#2c3c3a", obstacleTop: "#3e5250", obstacleStroke: "#121a19" },
+          light: { groundA: "#dee5e2", groundB: "#d2dcd8", pathOuter: "#8ea09a", pathInner: "#b4c3bd", pathDash: "rgba(254, 249, 195, 0.68)", obstacleFill: "#7f918b", obstacleTop: "#a0b1ab", obstacleStroke: "#5e6e68" }
+        },
+        omega: {
+          name: "赤金要塞",
+          dark:  { groundA: "#241d1c", groundB: "#2b2220", pathOuter: "#140e0d", pathInner: "#33221c", pathDash: "rgba(234, 179, 8, 0.42)", obstacleFill: "#40302b", obstacleTop: "#594138", obstacleStroke: "#1a110f" },
+          light: { groundA: "#e8ded8", groundB: "#dfd2ca", pathOuter: "#ab8f80", pathInner: "#cab1a2", pathDash: "rgba(254, 243, 199, 0.72)", obstacleFill: "#997d6f", obstacleTop: "#b99d8f", obstacleStroke: "#715a4f" }
+        }
+      };
+
+      const STAGES = [
+        {
+          id: "stage1", index: 0, code: "1", name: "峡谷前哨", difficulty: 1, waves: 10, startGold: 260,
+          biome: "desert", weather: "none", tag: "增幅台 · 能量晶簇",
+          paths: [[[0, 2], [4, 2], [4, 7], [9, 7], [9, 2], [13, 2], [13, 6], [15, 6]]],
+          boosts: [[6, 5], [11, 4]],
+          crystals: [[5, 4, false], [10, 5, false]],
+          obstacles: [[1, 6], [2, 6], [7, 4], [14, 1]]
+        },
+        {
+          id: "stage2", index: 1, code: "2", name: "双路合流", difficulty: 2, waves: 12, startGold: 280,
+          biome: "steel", weather: "none", tag: "双线汇流 · 裂殖母虫登场",
           paths: [
             [[0, 1], [5, 1], [5, 4], [10, 4], [10, 7], [15, 7]],
             [[0, 8], [7, 8], [7, 4], [10, 4], [10, 7], [15, 7]]
           ],
-          obstacles: [[2, 4], [2, 5], [12, 2], [13, 2], [8, 1], [12, 9]]
+          boosts: [[8, 3]],
+          crystals: [[8, 5, true], [6, 2, false], [4, 6, false]],
+          obstacles: [[2, 4], [2, 5], [12, 2], [13, 2], [12, 9]]
         },
-        spiral: {
-          id: "spiral",
-          name: "螺旋要塞",
+        {
+          id: "stage3", index: 2, code: "3", name: "晶矿盆地", difficulty: 2, waves: 12, startGold: 230,
+          biome: "basin", weather: "none", tag: "富集晶矿 · 击碎晶簇发育",
+          paths: [[[0, 1], [13, 1], [13, 4], [3, 4], [3, 7], [13, 7], [13, 9], [15, 9]]],
+          boosts: [[7, 2]],
+          crystals: [[5, 2, false], [9, 3, true], [11, 2, false], [6, 5, true], [9, 6, false], [11, 5, false]],
+          obstacles: [[1, 6], [1, 8], [15, 2], [15, 5]]
+        },
+        {
+          id: "stage4", index: 3, code: "4", name: "螺旋要塞", difficulty: 3, waves: 13, startGold: 280,
+          biome: "volcanic", weather: "none", tag: "向心螺旋 · 护盾先锋登场",
           paths: [[[0, 1], [14, 1], [14, 8], [2, 8], [2, 4], [11, 4], [11, 6], [7, 6]]],
-          obstacles: [[5, 2], [9, 2], [5, 7], [12, 6]]
+          boosts: [[6, 5], [9, 5]],
+          crystals: [[4, 6, true], [8, 2, false], [5, 7, false]],
+          obstacles: [[5, 2], [10, 2], [12, 6]]
+        },
+        {
+          id: "stage5", index: 4, code: "5", name: "极寒冻土", difficulty: 3, waves: 14, startGold: 300,
+          biome: "tundra", weather: "blizzard", tag: "极寒暴风雪 · 霜脉强化+30%",
+          paths: [[[0, 2], [3, 2], [3, 8], [8, 8], [8, 1], [12, 1], [12, 5], [15, 5]]],
+          boosts: [[5, 5], [10, 3]],
+          crystals: [[10, 6, true], [5, 6, false], [6, 3, false], [13, 3, false]],
+          obstacles: [[1, 5], [1, 6], [6, 6], [14, 2], [14, 8]]
+        },
+        {
+          id: "stage6", index: 5, code: "6", name: "量子裂隙", difficulty: 4, waves: 14, startGold: 310,
+          biome: "cyber", weather: "none", tag: "双量子跃迁门 · 跨区传送",
+          paths: [
+            [[0, 2], [5, 2], [5, 4], [9, 7, "teleport"], [13, 7], [13, 5], [15, 5]],
+            [[0, 7], [5, 7], [5, 5], [9, 2, "teleport"], [13, 2], [13, 5], [15, 5]]
+          ],
+          boosts: [[7, 4], [7, 5]],
+          crystals: [[7, 2, false], [7, 7, false], [11, 4, true], [11, 6, false]],
+          obstacles: [[2, 4], [2, 5], [14, 1], [14, 8]]
+        },
+        {
+          id: "stage7", index: 6, code: "7", name: "雷暴前线", difficulty: 4, waves: 15, startGold: 340,
+          biome: "storm", weather: "ionstorm", tag: "三路齐发 · 电磁风暴",
+          paths: [
+            [[0, 1], [7, 1], [7, 4], [12, 4], [12, 5], [15, 5]],
+            [[0, 5], [4, 5], [4, 4], [12, 4], [12, 5], [15, 5]],
+            [[0, 8], [9, 8], [9, 5], [15, 5]]
+          ],
+          boosts: [[6, 6], [8, 2]],
+          crystals: [[10, 6, true], [5, 2, false], [7, 6, false], [11, 2, false]],
+          obstacles: [[2, 2], [2, 7], [13, 2], [14, 8]]
+        },
+        {
+          id: "stage8", index: 7, code: "8", name: "终焉星环", difficulty: 5, waves: 16, startGold: 380,
+          biome: "omega", weather: "ionstorm", tag: "终极决战 · 双跃迁包夹星环",
+          paths: [
+            [[0, 1], [6, 1], [6, 3], [13, 2, "teleport"], [13, 7], [8, 7], [8, 5]],
+            [[0, 8], [5, 8], [5, 6], [2, 3, "teleport"], [2, 5], [8, 5]]
+          ],
+          boosts: [[9, 4], [7, 6]],
+          crystals: [[7, 4, true], [10, 5, true], [4, 3, false], [11, 4, false], [11, 6, false]],
+          obstacles: [[0, 4], [10, 1], [15, 4], [15, 8]]
         }
-      };
+      ];
+
+      const MAPS = Object.fromEntries(STAGES.map((s) => [s.id, s]));
 
       const TOWER_DEFS = {
         vulcan: {
@@ -660,7 +859,7 @@
         },
         tesla: {
           id: "tesla", name: "电弧磁暴塔", cost: 165, color: "#eab308", darkColor: "#a16207",
-          perk: "无视护甲连锁跳转 · Lv.3 主目标微眩晕 0.18s",
+          perk: "无视护甲连锁跳转 · 对护盾 2.2× · Lv.3 微眩晕",
           levels: [
             { dmg: 36, rate: 0.95, range: 155, chains: 3, armorIgnore: 1.0, upgCost: 125 },
             { dmg: 58, rate: 0.85, range: 170, chains: 4, armorIgnore: 1.0, upgCost: 185 },
@@ -669,7 +868,7 @@
         },
         railgun: {
           id: "railgun", name: "苍穹电磁炮", cost: 220, color: "#10b981", darkColor: "#047857",
-          perk: "16px 穿透光束直达最大射程 · 100% 真实伤害",
+          perk: "16px 穿透光束 · 真实伤害 · 对护盾 2.2×",
           levels: [
             { dmg: 115, rate: 2.20, range: 320, armorIgnore: 1.0, beamW: 16, upgCost: 160 },
             { dmg: 190, rate: 1.95, range: 360, armorIgnore: 1.0, beamW: 16, upgCost: 240 },
@@ -679,29 +878,44 @@
       };
 
       const ENEMY_DEFS = {
-        scout:    { id: "scout",    name: "斥候无人机", hp: 52,   speed: 105, armor: 0,  reward: 10,  coreDmg: 1, radius: 11, color: "#f87171" },
-        walker:   { id: "walker",   name: "步战甲虫",   hp: 105,  speed: 72,  armor: 2,  reward: 14,  coreDmg: 1, radius: 13, color: "#d97706" },
-        bastion:  { id: "bastion",  name: "重甲壁垒",   hp: 240,  speed: 48,  armor: 10, reward: 24,  coreDmg: 2, radius: 16, color: "#dc2626" },
-        sprinter: { id: "sprinter", name: "迅捷猎手",   hp: 85,   speed: 135, armor: 0,  reward: 16,  coreDmg: 1, radius: 11, color: "#fb923c" },
-        mender:   { id: "mender",   name: "纳米母体",   hp: 175,  speed: 62,  armor: 4,  reward: 26,  coreDmg: 2, radius: 15, color: "#22c55e" },
-        titan:    { id: "titan",    name: "泰坦领主",   hp: 1350, speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b" }
+        scout:    { id: "scout",    name: "斥候无人机", hp: 52,   shield: 0,   speed: 105, armor: 0,  reward: 10,  coreDmg: 1, radius: 11, color: "#f87171" },
+        walker:   { id: "walker",   name: "步战甲虫",   hp: 105,  shield: 0,   speed: 72,  armor: 2,  reward: 14,  coreDmg: 1, radius: 13, color: "#d97706" },
+        bastion:  { id: "bastion",  name: "重甲壁垒",   hp: 240,  shield: 0,   speed: 48,  armor: 10, reward: 24,  coreDmg: 2, radius: 16, color: "#dc2626" },
+        sprinter: { id: "sprinter", name: "迅捷猎手",   hp: 85,   shield: 0,   speed: 135, armor: 0,  reward: 16,  coreDmg: 1, radius: 11, color: "#fb923c" },
+        mender:   { id: "mender",   name: "纳米母体",   hp: 175,  shield: 0,   speed: 62,  armor: 4,  reward: 26,  coreDmg: 2, radius: 15, color: "#22c55e" },
+        shielder: { id: "shielder", name: "护盾先锋",   hp: 165,  shield: 110, speed: 64,  armor: 5,  reward: 24,  coreDmg: 2, radius: 14, color: "#0284c7" },
+        splitter: { id: "splitter", name: "裂殖母虫",   hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04" },
+        titan:    { id: "titan",    name: "泰坦领主",   hp: 1350, shield: 0,   speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b" }
       };
 
-      const CAMPAIGN_WAVES = [
-        [{ type: "scout", count: 8, gap: 0.72 }],
-        [{ type: "scout", count: 10, gap: 0.62 }, { type: "walker", count: 3, gap: 0.95 }],
-        [{ type: "walker", count: 6, gap: 0.80 }, { type: "sprinter", count: 6, gap: 0.55 }],
-        [{ type: "walker", count: 7, gap: 0.75 }, { type: "bastion", count: 2, gap: 1.50 }, { type: "scout", count: 5, gap: 0.5 }],
-        [{ type: "sprinter", count: 10, gap: 0.48 }, { type: "mender", count: 3, gap: 1.35 }, { type: "walker", count: 4, gap: 0.75 }],
-        [{ type: "titan", count: 1, gap: 1.0 }, { type: "walker", count: 6, gap: 0.85 }, { type: "mender", count: 3, gap: 1.35 }],
-        [{ type: "sprinter", count: 14, gap: 0.42 }, { type: "bastion", count: 4, gap: 1.35 }, { type: "mender", count: 2, gap: 1.25 }],
-        [{ type: "bastion", count: 7, gap: 1.20 }, { type: "mender", count: 5, gap: 1.15 }, { type: "scout", count: 10, gap: 0.38 }],
-        [{ type: "sprinter", count: 16, gap: 0.36 }, { type: "bastion", count: 6, gap: 1.10 }, { type: "mender", count: 4, gap: 1.15 }],
-        [{ type: "bastion", count: 9, gap: 1.05 }, { type: "mender", count: 7, gap: 1.00 }, { type: "walker", count: 10, gap: 0.55 }, { type: "sprinter", count: 8, gap: 0.4 }],
-        [{ type: "bastion", count: 11, gap: 0.95 }, { type: "mender", count: 8, gap: 0.95 }, { type: "sprinter", count: 16, gap: 0.34 }],
-        [{ type: "titan", count: 1, gap: 2.0 }, { type: "bastion", count: 7, gap: 0.9 }, { type: "mender", count: 7, gap: 0.9 }, { type: "titan", count: 1, gap: 1.0 }, { type: "sprinter", count: 10, gap: 0.35 }]
-      ];
+      // --- Save Persistence ---
+      let saveData = { stars: {}, bestScore: {} };
+      function loadSave() {
+        try {
+          if (typeof localStorage !== "undefined") {
+            const raw = localStorage.getItem(SAVE_KEY);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === "object") {
+                saveData.stars = parsed.stars || {};
+                saveData.bestScore = parsed.bestScore || {};
+              }
+            }
+          }
+        } catch (_) { /* ignore storage restrictions */ }
+      }
+      function persistSave() {
+        try {
+          if (typeof localStorage !== "undefined") {
+            localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+          }
+        } catch (_) { /* ignore storage restrictions */ }
+      }
+      function getTotalStars() {
+        return STAGES.reduce((sum, s) => sum + (saveData.stars[s.id] || 0), 0);
+      }
 
+      // --- Theme Palette Sync ---
       let palette = {};
       function parseLuminance(colorStr) {
         if (!colorStr) return null;
@@ -710,10 +924,7 @@
           let h = s.slice(1);
           if (h.length === 3) h = h.split("").map((c) => c + c).join("");
           if (h.length >= 6) {
-            const r = parseInt(h.slice(0, 2), 16) / 255;
-            const g = parseInt(h.slice(2, 4), 16) / 255;
-            const b = parseInt(h.slice(4, 6), 16) / 255;
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            return (0.2126 * parseInt(h.slice(0, 2), 16) + 0.7152 * parseInt(h.slice(2, 4), 16) + 0.0722 * parseInt(h.slice(4, 6), 16)) / 255;
           }
         }
         const m = s.match(/rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
@@ -731,49 +942,21 @@
             if (lum !== null && lum > 0.52) isLight = true;
           } catch (_) { /* ignore */ }
         }
-        if (isLight) {
-          palette = {
-            isLight: true,
-            groundA: "#e7e5e0",
-            groundB: "#dfddd6",
-            pathOuter: "#a8a29e",
-            pathInner: "#c7c2b9",
-            pathDash: "rgba(255, 251, 235, 0.55)",
-            obstacleFill: "#948d83",
-            obstacleTop: "#b8b1a6",
-            obstacleStroke: "#78716c",
-            tickValid: "rgba(5, 150, 105, 0.65)",
-            tickBad: "rgba(220, 38, 38, 0.65)",
-            towerBase: "#334155",
-            towerRim: "#64748b",
-            hudText: "#1c1917",
-            hudMuted: "#57534e",
-            spawnColor: "#dc2626",
-            coreColor: "#059669",
-            shadow: "rgba(28, 25, 23, 0.22)"
-          };
-        } else {
-          palette = {
-            isLight: false,
-            groundA: "#1e242b",
-            groundB: "#222931",
-            pathOuter: "#0f1419",
-            pathInner: "#182028",
-            pathDash: "rgba(245, 158, 11, 0.28)",
-            obstacleFill: "#2c353f",
-            obstacleTop: "#3a4552",
-            obstacleStroke: "#151a20",
-            tickValid: "rgba(16, 185, 129, 0.70)",
-            tickBad: "rgba(239, 68, 68, 0.72)",
-            towerBase: "#131920",
-            towerRim: "#475569",
-            hudText: "#f1f5f9",
-            hudMuted: "#94a3b8",
-            spawnColor: "#ef4444",
-            coreColor: "#10b981",
-            shadow: "rgba(0, 0, 0, 0.45)"
-          };
-        }
+        const stage = MAPS[state.mapId] || STAGES[0];
+        const bp = (BIOME_PALETTES[stage.biome] || BIOME_PALETTES.steel)[isLight ? "light" : "dark"];
+        palette = {
+          isLight,
+          ...bp,
+          tickValid: isLight ? "rgba(5, 150, 105, 0.72)" : "rgba(16, 185, 129, 0.74)",
+          tickBad: isLight ? "rgba(220, 38, 38, 0.72)" : "rgba(239, 68, 68, 0.74)",
+          towerBase: isLight ? "#334155" : "#131920",
+          towerRim: isLight ? "#64748b" : "#475569",
+          hudText: isLight ? "#1c1917" : "#f1f5f9",
+          hudMuted: isLight ? "#57534e" : "#94a3b8",
+          spawnColor: isLight ? "#dc2626" : "#ef4444",
+          coreColor: isLight ? "#059669" : "#10b981",
+          shadow: isLight ? "rgba(28, 25, 23, 0.22)" : "rgba(0, 0, 0, 0.45)"
+        };
       }
 
       class SoundEngine {
@@ -831,19 +1014,21 @@
         }
         play(name) {
           switch (name) {
-            case "vulcan":  if (this.canPlay("vulcan", 75))  this.tone(520, 220, 0.055, "square", 0.025); break;
-            case "cryo":    if (this.canPlay("cryo", 180))   this.tone(680, 960, 0.16, "sine", 0.04); break;
-            case "mortar":  if (this.canPlay("mortar", 160)) this.tone(180, 62, 0.18, "triangle", 0.07); break;
-            case "boom":    if (this.canPlay("boom", 110))   this.noise(0.24, 420, 0.09); break;
-            case "tesla":   if (this.canPlay("tesla", 110))  this.tone(1100, 380, 0.11, "sawtooth", 0.032); break;
-            case "railgun": if (this.canPlay("railgun", 180)) { this.tone(920, 140, 0.24, "sawtooth", 0.055); this.noise(0.18, 1200, 0.05); } break;
-            case "build":   if (this.canPlay("build", 60))   this.tone(330, 520, 0.08, "triangle", 0.06); break;
-            case "upgrade": if (this.canPlay("upgrade", 80)) { this.tone(440, 660, 0.10, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(660, 880, 0.12, "triangle", 0.05), 70); } break;
-            case "sell":    if (this.canPlay("sell", 80))    this.tone(520, 290, 0.12, "sine", 0.05); break;
-            case "kill":    if (this.canPlay("kill", 60))    this.tone(260, 140, 0.08, "triangle", 0.035); break;
-            case "core":    if (this.canPlay("core", 140))   this.tone(160, 72, 0.26, "sawtooth", 0.09); break;
-            case "wave":    if (this.canPlay("wave", 250))   { this.tone(262, 330, 0.18, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(392, 523, 0.22, "triangle", 0.06), 140); } break;
-            case "orbital": if (this.canPlay("orbital", 250)) { this.tone(120, 36, 0.55, "sawtooth", 0.11); this.noise(0.48, 360, 0.12); } break;
+            case "vulcan":   if (this.canPlay("vulcan", 75))   this.tone(520, 220, 0.055, "square", 0.025); break;
+            case "cryo":     if (this.canPlay("cryo", 180))    this.tone(680, 960, 0.16, "sine", 0.04); break;
+            case "mortar":   if (this.canPlay("mortar", 160))  this.tone(180, 62, 0.18, "triangle", 0.07); break;
+            case "boom":     if (this.canPlay("boom", 110))    this.noise(0.24, 420, 0.09); break;
+            case "tesla":    if (this.canPlay("tesla", 110))   this.tone(1100, 380, 0.11, "sawtooth", 0.032); break;
+            case "railgun":  if (this.canPlay("railgun", 180)) { this.tone(920, 140, 0.24, "sawtooth", 0.055); this.noise(0.18, 1200, 0.05); } break;
+            case "build":    if (this.canPlay("build", 60))    this.tone(330, 520, 0.08, "triangle", 0.06); break;
+            case "upgrade":  if (this.canPlay("upgrade", 80))  { this.tone(440, 660, 0.10, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(660, 880, 0.12, "triangle", 0.05), 70); } break;
+            case "sell":     if (this.canPlay("sell", 80))     this.tone(520, 290, 0.12, "sine", 0.05); break;
+            case "crystal":  if (this.canPlay("crystal", 100)) { this.tone(880, 1320, 0.14, "sine", 0.07); setTimeout(() => this.ctx && !this.muted && this.tone(1174, 1568, 0.18, "triangle", 0.05), 75); } break;
+            case "teleport": if (this.canPlay("teleport", 180)) this.tone(420, 980, 0.12, "sine", 0.035); break;
+            case "kill":     if (this.canPlay("kill", 60))     this.tone(260, 140, 0.08, "triangle", 0.035); break;
+            case "core":     if (this.canPlay("core", 140))    this.tone(160, 72, 0.26, "sawtooth", 0.09); break;
+            case "wave":     if (this.canPlay("wave", 250))    { this.tone(262, 330, 0.18, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(392, 523, 0.22, "triangle", 0.06), 140); } break;
+            case "orbital":  if (this.canPlay("orbital", 250)) { this.tone(120, 36, 0.55, "sawtooth", 0.11); this.noise(0.48, 360, 0.12); } break;
           }
         }
       }
@@ -851,13 +1036,23 @@
       const sound = new SoundEngine();
 
       const state = {
-        mapId: "serpent",
+        mapId: "stage1",
+        stageIndex: 0,
+        totalWaves: 10,
         grid: [],
         pathsPx: [],
         spawnTiles: [],
         coreTile: [15, 6],
         obstacles: [],
-        gold: START_GOLD,
+        boostTiles: [],
+        crystals: [],
+        markedCrystalId: null,
+        portals: [],
+        weatherType: "none",
+        weatherTimer: 10,
+        weatherActive: false,
+        weatherFlakes: [],
+        gold: 260,
         coreHp: MAX_CORE_HP,
         wave: 0,
         score: 0,
@@ -892,28 +1087,52 @@
         nextId: 1
       };
 
-      function buildMapGrid(mapDef) {
+      // --- Map Builder ---
+      function buildMapGrid(stageDef) {
         const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-        for (const [ox, oy] of mapDef.obstacles) {
+        for (const [ox, oy] of (stageDef.obstacles || [])) {
           if (oy >= 0 && oy < ROWS && ox >= 0 && ox < COLS) grid[oy][ox] = 2;
         }
         const pathsPx = [];
         const spawnTiles = [];
-        for (const path of mapDef.paths) {
+        const portals = [];
+        let portalNum = 0;
+
+        for (const path of stageDef.paths) {
           const pts = [];
           for (let i = 0; i < path.length; i++) {
-            const [cx, cy] = path[i];
-            pts.push({ x: cx * TILE + TILE / 2, y: cy * TILE + TILE / 2 });
+            const node = path[i];
+            const cx = node[0], cy = node[1];
+            const isTeleport = node[2] === "teleport";
+            const pt = { x: cx * TILE + TILE / 2, y: cy * TILE + TILE / 2, teleport: isTeleport };
+            pts.push(pt);
             if (i > 0) {
-              const [px, py] = path[i - 1];
-              const dx = Math.sign(cx - px);
-              const dy = Math.sign(cy - py);
-              let x = px, y = py;
-              grid[y][x] = 1;
-              while (x !== cx || y !== cy) {
-                if (x !== cx) x += dx;
-                else if (y !== cy) y += dy;
-                if (y >= 0 && y < ROWS && x >= 0 && x < COLS) grid[y][x] = 1;
+              const prev = path[i - 1];
+              const px = prev[0], py = prev[1];
+              if (isTeleport) {
+                portalNum += 1;
+                if (py >= 0 && py < ROWS && px >= 0 && px < COLS) grid[py][px] = 4;
+                if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) grid[cy][cx] = 4;
+                portals.push({
+                  label: portalNum === 1 ? "A" : "B",
+                  inTile: [px, py],
+                  outTile: [cx, cy],
+                  inX: px * TILE + TILE / 2,
+                  inY: py * TILE + TILE / 2,
+                  outX: pt.x,
+                  outY: pt.y,
+                  color: portalNum % 2 === 1 ? "#06b6d4" : "#f59e0b"
+                });
+              } else {
+                const dx = Math.sign(cx - px);
+                const dy = Math.sign(cy - py);
+                let x = px, y = py;
+                if (grid[y][x] !== 4) grid[y][x] = 1;
+                while (x !== cx || y !== cy) {
+                  if (x !== cx) x += dx;
+                  else if (y !== cy) y += dy;
+                  if (y >= 0 && y < ROWS && x >= 0 && x < COLS && grid[y][x] !== 4) grid[y][x] = 1;
+                }
               }
             } else {
               if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS) grid[cy][cx] = 1;
@@ -922,26 +1141,82 @@
           }
           pathsPx.push(pts);
         }
-        const firstPath = mapDef.paths[0];
-        const coreTile = firstPath[firstPath.length - 1];
-        const obstacles = mapDef.obstacles.filter(([ox, oy]) => grid[oy] && grid[oy][ox] === 2);
-        return { grid, pathsPx, spawnTiles, coreTile, obstacles };
+
+        const boostTiles = [];
+        for (const [bx, by] of (stageDef.boosts || [])) {
+          if (by >= 0 && by < ROWS && bx >= 0 && bx < COLS && grid[by][bx] === 0) {
+            grid[by][bx] = 3;
+            boostTiles.push([bx, by]);
+          }
+        }
+
+        const crystals = [];
+        for (const cDef of (stageDef.crystals || [])) {
+          const cx = cDef[0], cy = cDef[1], revealsBoost = !!cDef[2];
+          if (cy >= 0 && cy < ROWS && cx >= 0 && cx < COLS && grid[cy][cx] === 0) {
+            grid[cy][cx] = 5;
+            const maxHp = 170 + (stageDef.index || 0) * 35;
+            crystals.push({
+              id: state.nextId++,
+              gx: cx, gy: cy,
+              x: cx * TILE + TILE / 2,
+              y: cy * TILE + TILE / 2,
+              hp: maxHp,
+              maxHp,
+              reward: 55 + (stageDef.index || 0) * 4,
+              revealsBoost,
+              hitFlash: 0
+            });
+          }
+        }
+
+        const firstPath = stageDef.paths[0];
+        const coreTile = [firstPath[firstPath.length - 1][0], firstPath[firstPath.length - 1][1]];
+        const obstacles = (stageDef.obstacles || []).filter(([ox, oy]) => grid[oy] && grid[oy][ox] === 2);
+        return { grid, pathsPx, spawnTiles, coreTile, obstacles, boostTiles, crystals, portals };
+      }
+
+      function initWeatherFlakes(type) {
+        const list = [];
+        if (type === "blizzard") {
+          for (let i = 0; i < 42; i++) {
+            list.push({ x: Math.random() * LOGICAL_W, y: Math.random() * LOGICAL_H, r: 1.5 + Math.random() * 2.5, vx: -55 - Math.random() * 45, vy: 85 + Math.random() * 65 });
+          }
+        } else if (type === "ionstorm") {
+          for (let i = 0; i < 18; i++) {
+            list.push({ x: Math.random() * LOGICAL_W, y: Math.random() * LOGICAL_H, life: Math.random() * 0.4, maxLife: 0.4 });
+          }
+        }
+        return list;
       }
 
       function loadMap(mapId) {
-        const def = MAPS[mapId] || MAPS.serpent;
+        const def = MAPS[mapId] || STAGES[0];
         state.mapId = def.id;
+        state.stageIndex = def.index;
+        state.totalWaves = def.waves;
         const built = buildMapGrid(def);
         state.grid = built.grid;
         state.pathsPx = built.pathsPx;
         state.spawnTiles = built.spawnTiles;
         state.coreTile = built.coreTile;
         state.obstacles = built.obstacles;
+        state.boostTiles = built.boostTiles;
+        state.crystals = built.crystals;
+        state.markedCrystalId = null;
+        state.portals = built.portals;
+        state.weatherType = def.weather || "none";
+        state.weatherActive = false;
+        state.weatherTimer = state.weatherType === "blizzard" ? 14 : state.weatherType === "ionstorm" ? 12 : 999;
+        state.weatherFlakes = initWeatherFlakes(state.weatherType);
+        syncThemePalette();
+        if (els.mapSelect) els.mapSelect.value = def.id;
       }
 
       function resetGame(mapId) {
-        loadMap(mapId || state.mapId);
-        state.gold = START_GOLD;
+        const targetDef = MAPS[mapId || state.mapId] || STAGES[0];
+        loadMap(targetDef.id);
+        state.gold = targetDef.startGold;
         state.coreHp = MAX_CORE_HP;
         state.wave = 0;
         state.score = 0;
@@ -974,20 +1249,76 @@
         render();
       }
 
+      // --- Stage-Specific Wave Generator ---
+      function getStageWaves(stageIndex, totalWaves) {
+        const waves = [];
+        const hasSplitter = stageIndex >= 1;
+        const hasShielder = stageIndex >= 3;
+        const hasMidBoss = totalWaves >= 12 || stageIndex >= 3;
+        const midWave = Math.ceil(totalWaves / 2);
+
+        for (let w = 1; w <= totalWaves; w++) {
+          const list = [];
+          const diff = 1 + stageIndex * 0.14;
+          if (w === 1) {
+            list.push({ type: "scout", count: Math.round(7 + stageIndex * 1.2), gap: Math.max(0.48, 0.72 - stageIndex * 0.03) });
+            if (stageIndex >= 5) list.push({ type: "walker", count: 3, gap: 0.85 });
+          } else if (w === 2) {
+            list.push({ type: "scout", count: 8 + stageIndex, gap: 0.56 });
+            list.push({ type: "walker", count: 3 + Math.floor(stageIndex * 0.8), gap: 0.88 });
+          } else if (w === 3) {
+            list.push({ type: "walker", count: 5 + Math.floor(stageIndex * 0.7), gap: 0.76 });
+            list.push({ type: hasSplitter ? "splitter" : "sprinter", count: hasSplitter ? 3 + Math.floor(stageIndex / 2) : 6, gap: hasSplitter ? 1.05 : 0.52 });
+            if (hasSplitter) list.push({ type: "sprinter", count: 4 + stageIndex, gap: 0.5 });
+          } else if (w === totalWaves) {
+            const bossCount = stageIndex >= 6 ? 3 : stageIndex >= 2 ? 2 : 1;
+            list.push({ type: "titan", count: bossCount, gap: 2.2 });
+            list.push({ type: "bastion", count: 5 + stageIndex, gap: 0.88 });
+            if (hasShielder) list.push({ type: "shielder", count: 4 + Math.floor(stageIndex * 0.8), gap: 0.9 });
+            if (hasSplitter) list.push({ type: "splitter", count: 4 + Math.floor(stageIndex * 0.7), gap: 0.95 });
+            list.push({ type: "mender", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
+            list.push({ type: "sprinter", count: 10 + stageIndex, gap: 0.34 });
+          } else if (hasMidBoss && w === midWave) {
+            list.push({ type: "titan", count: stageIndex >= 7 ? 2 : 1, gap: 1.8 });
+            list.push({ type: hasShielder ? "shielder" : "bastion", count: 3 + Math.floor(stageIndex / 2), gap: 1.1 });
+            list.push({ type: "mender", count: 2 + Math.floor(stageIndex / 3), gap: 1.2 });
+            list.push({ type: "walker", count: 5 + Math.floor(stageIndex / 2), gap: 0.72 });
+          } else {
+            const p = w / totalWaves;
+            if (p > 0.35) list.push({ type: "bastion", count: Math.round((2 + p * 7) * diff * 0.75), gap: Math.max(0.58, 1.25 - p * 0.45) });
+            if (hasShielder && w >= 4) list.push({ type: "shielder", count: Math.round((2 + p * 5) * (0.85 + stageIndex * 0.08)), gap: Math.max(0.65, 1.1 - p * 0.3) });
+            if (hasSplitter && w >= 3 && w % 2 === 1) list.push({ type: "splitter", count: Math.round(2 + p * 5 + stageIndex * 0.4), gap: Math.max(0.7, 1.15 - p * 0.3) });
+            list.push({ type: "sprinter", count: Math.round((6 + p * 10) * diff * 0.7), gap: Math.max(0.28, 0.52 - p * 0.16) });
+            if (w >= 4) list.push({ type: "mender", count: Math.round(2 + p * 4 + stageIndex * 0.35), gap: Math.max(0.72, 1.25 - p * 0.35) });
+            if (p <= 0.35) list.push({ type: "walker", count: Math.round(6 + w * 0.8 + stageIndex), gap: 0.7 });
+          }
+          waves.push(list);
+        }
+        return waves;
+      }
+
       function getWaveRecipe(waveNum) {
-        if (waveNum <= CAMPAIGN_WAVES.length) return CAMPAIGN_WAVES[waveNum - 1];
+        if (waveNum <= state.totalWaves) {
+          const all = getStageWaves(state.stageIndex, state.totalWaves);
+          return all[waveNum - 1];
+        }
+        const extra = waveNum - state.totalWaves;
         const recipe = [];
-        const extra = waveNum - CAMPAIGN_WAVES.length;
-        if (waveNum % 5 === 0) recipe.push({ type: "titan", count: Math.min(4, 1 + Math.floor(extra / 5)), gap: 2.1 });
-        recipe.push({ type: "bastion", count: 8 + Math.floor(extra * 1.4), gap: Math.max(0.45, 0.9 - extra * 0.03) });
-        recipe.push({ type: "mender", count: 6 + Math.floor(extra * 0.9), gap: Math.max(0.5, 0.95 - extra * 0.02) });
-        recipe.push({ type: "sprinter", count: 12 + extra * 2, gap: Math.max(0.24, 0.36 - extra * 0.01) });
+        if (waveNum % 5 === 0 || extra % 3 === 0) {
+          recipe.push({ type: "titan", count: Math.min(5, 1 + Math.floor(extra / 3)), gap: 1.9 });
+        }
+        recipe.push({ type: "shielder", count: 6 + Math.floor(extra * 1.1), gap: Math.max(0.45, 0.88 - extra * 0.03) });
+        recipe.push({ type: "splitter", count: 5 + Math.floor(extra * 0.9), gap: Math.max(0.5, 0.95 - extra * 0.03) });
+        recipe.push({ type: "bastion", count: 8 + Math.floor(extra * 1.2), gap: Math.max(0.42, 0.85 - extra * 0.03) });
+        recipe.push({ type: "mender", count: 5 + Math.floor(extra * 0.8), gap: Math.max(0.48, 0.92 - extra * 0.02) });
+        recipe.push({ type: "sprinter", count: 12 + extra * 2, gap: Math.max(0.22, 0.35 - extra * 0.01) });
         return recipe;
       }
 
       function waveHpMultiplier(waveNum) {
-        let mult = 1 + (waveNum - 1) * 0.24;
-        if (waveNum > 12) mult *= Math.pow(1.20, waveNum - 12);
+        const stageScale = 1 + state.stageIndex * 0.13;
+        let mult = stageScale * (1 + (waveNum - 1) * 0.22);
+        if (waveNum > state.totalWaves) mult *= Math.pow(1.20, waveNum - state.totalWaves);
         return mult;
       }
 
@@ -1015,7 +1346,8 @@
         state.spawnQueue = queue;
         state.spawnTimer = 0.1;
         sound.play("wave");
-        showToast(state.wave % 5 === 0 || state.wave === 6 || state.wave === 12 ? `警告：第 ${state.wave} 波来袭！` : `第 ${state.wave} 波开始`);
+        const hasBoss = recipe.some((g) => g.type === "titan");
+        showToast(hasBoss ? `警报：第 ${state.wave} 波出现泰坦领主！` : `第 ${state.wave} 波开始`);
         updateUI();
         return true;
       }
@@ -1039,7 +1371,7 @@
             life: 0.25 + Math.random() * 0.28, maxLife: 0.53
           });
         }
-        if (state.particles.length > 260) state.particles.splice(0, state.particles.length - 260);
+        if (state.particles.length > 280) state.particles.splice(0, state.particles.length - 280);
       }
 
       function showToast(msg) {
@@ -1047,7 +1379,7 @@
         els.toast.textContent = msg;
         els.toast.style.opacity = "1";
         clearTimeout(showToast._t);
-        showToast._t = setTimeout(() => { if (els.toast) els.toast.style.opacity = "0"; }, 1800);
+        showToast._t = setTimeout(() => { if (els.toast) els.toast.style.opacity = "0"; }, 2000);
       }
 
       function distSq(ax, ay, bx, by) {
@@ -1055,30 +1387,36 @@
         return dx * dx + dy * dy;
       }
 
-      function spawnEnemy(typeId, pathIndex = 0, waveOverride = null) {
+      // --- Enemies ---
+      function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverride = null) {
         const def = ENEMY_DEFS[typeId];
         if (!def) return null;
         const pIdx = pathIndex % state.pathsPx.length;
         const pts = state.pathsPx[pIdx];
         const w = waveOverride !== null ? waveOverride : Math.max(1, state.wave);
-        const maxHp = Math.round(def.hp * waveHpMultiplier(w));
+        const mult = waveHpMultiplier(w);
+        const maxHp = Math.round(def.hp * mult);
+        const maxShield = def.shield ? Math.round(def.shield * mult) : 0;
         const enemy = {
           id: state.nextId++,
           type: typeId,
           pathIndex: pIdx,
-          segIndex: 0,
-          x: pts[0].x,
-          y: pts[0].y,
+          segIndex: posOverride ? posOverride.segIndex : 0,
+          x: posOverride ? posOverride.x : pts[0].x,
+          y: posOverride ? posOverride.y : pts[0].y,
           angle: 0,
           hp: maxHp,
           maxHp,
-          speed: def.speed,
+          shield: maxShield,
+          maxShield,
+          shieldRegenDelay: 0,
+          speed: posOverride && posOverride.speed ? posOverride.speed : def.speed,
           armor: def.armor,
           reward: def.reward,
           coreDmg: def.coreDmg,
           radius: def.radius,
           color: def.color,
-          progress: 0,
+          progress: posOverride ? posOverride.progress : 0,
           slowPct: 0,
           slowTimer: 0,
           brittleTimer: 0,
@@ -1095,10 +1433,22 @@
 
       function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) {
         if (enemy.dead) return 0;
+        const srcType = sourceTower ? sourceTower.type : null;
+        let dmg = rawDmg;
+        if (enemy.shield > 0) {
+          enemy.shieldRegenDelay = 3.0;
+          const shieldMult = (srcType === "tesla" || srcType === "railgun" || armorIgnore >= 1) ? 2.2 : 1.0;
+          const shieldHit = dmg * shieldMult;
+          const absorbed = Math.min(enemy.shield, shieldHit);
+          enemy.shield -= absorbed;
+          dmg = Math.max(0, dmg - absorbed / shieldMult);
+          enemy.hitFlash = 0.08;
+          if (dmg <= 0) return absorbed;
+        }
         const effArmor = Math.max(0, enemy.armor - (enemy.shredTimer > 0 ? enemy.shredAmount : 0)) * (1 - armorIgnore);
-        let dmg = armorIgnore >= 1 ? rawDmg : Math.max(rawDmg * 0.2, rawDmg - effArmor);
-        if (enemy.slowTimer > 0 && enemy.brittleTimer > 0) dmg *= 1.15;
-        enemy.hp -= dmg;
+        let hpDmg = armorIgnore >= 1 ? dmg : Math.max(dmg * 0.2, dmg - effArmor);
+        if (enemy.slowTimer > 0 && enemy.brittleTimer > 0) hpDmg *= 1.15;
+        enemy.hp -= hpDmg;
         enemy.hitFlash = 0.08;
         if (enemy.hp <= 0) {
           enemy.dead = true;
@@ -1109,13 +1459,49 @@
           sound.play("kill");
           addParticles(enemy.x, enemy.y, enemy.color, enemy.type === "titan" ? 26 : 9, enemy.type === "titan" ? 160 : 95, enemy.type === "titan" ? 4.5 : 3);
           addFloatText(enemy.x, enemy.y - enemy.radius, `+${enemy.reward}g`, "#facc15");
+          if (enemy.type === "splitter") {
+            const sp1 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 98 });
+            const sp2 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 114 });
+            if (sp1) addParticles(sp1.x, sp1.y, "#facc15", 6, 80, 2.5);
+            if (sp2) addFloatText(enemy.x, enemy.y - enemy.radius - 14, "裂殖×2", "#fde047");
+          }
         }
-        return dmg;
+        return hpDmg;
       }
 
+      // --- Crystals ---
+      function damageCrystal(crystal, rawDmg, sourceTower = null) {
+        if (!crystal || crystal.hp <= 0) return 0;
+        crystal.hp -= rawDmg;
+        crystal.hitFlash = 0.08;
+        if (crystal.hp <= 0) {
+          const idx = state.crystals.findIndex((c) => c.id === crystal.id);
+          if (idx !== -1) state.crystals.splice(idx, 1);
+          if (state.markedCrystalId === crystal.id) state.markedCrystalId = null;
+          state.gold += crystal.reward;
+          state.score += crystal.reward * 3;
+          if (sourceTower) sourceTower.kills += 1;
+          if (crystal.revealsBoost) {
+            state.grid[crystal.gy][crystal.gx] = 3;
+            state.boostTiles.push([crystal.gx, crystal.gy]);
+            showToast(`晶簇碎裂！获得 +${crystal.reward}g 并显露增幅台`);
+          } else {
+            state.grid[crystal.gy][crystal.gx] = 0;
+            showToast(`晶簇碎裂！获得 +${crystal.reward}g`);
+          }
+          sound.play("crystal");
+          addParticles(crystal.x, crystal.y, crystal.revealsBoost ? "#f59e0b" : "#34d399", 18, 130, 3.6);
+          addFloatText(crystal.x, crystal.y - 16, `+${crystal.reward}g`, "#6ee7b7");
+          updateUI();
+        }
+        return rawDmg;
+      }
+
+      // --- Towers ---
       function canPlaceTower(gx, gy) {
         if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
-        if (state.grid[gy][gx] !== 0) return false;
+        const cell = state.grid[gy][gx];
+        if (cell !== 0 && cell !== 3) return false;
         return !state.towers.some((t) => t.gx === gx && t.gy === gy);
       }
 
@@ -1127,6 +1513,7 @@
           return null;
         }
         state.gold -= def.cost;
+        const boosted = state.grid[gy][gx] === 3;
         const tower = {
           id: state.nextId++,
           type: typeId,
@@ -1135,6 +1522,7 @@
           y: gy * TILE + TILE / 2,
           level: 1,
           invested: def.cost,
+          boosted,
           targetMode: "first",
           angle: 0,
           cooldown: 0,
@@ -1144,19 +1532,43 @@
         state.towers.push(tower);
         state.selectedTowerId = tower.id;
         sound.play("build");
-        addParticles(tower.x, tower.y, def.color, 12, 85, 3);
+        addParticles(tower.x, tower.y, boosted ? "#f59e0b" : def.color, 12, 85, 3);
+        if (boosted) addFloatText(tower.x, tower.y - 18, "增幅强化!", "#fbbf24");
         updateUI();
         return tower;
       }
 
       function getTowerStats(tower) {
-        return TOWER_DEFS[tower.type].levels[tower.level - 1];
+        const base = TOWER_DEFS[tower.type].levels[tower.level - 1];
+        let dmg = base.dmg;
+        let range = base.range;
+        let rate = base.rate;
+        if (tower.boosted) {
+          dmg = Math.round(dmg * 1.25);
+          range = Math.round(range * 1.15);
+        }
+        if (state.weatherActive) {
+          if (state.weatherType === "blizzard") {
+            if (tower.type === "cryo") {
+              dmg = Math.round(dmg * 1.30);
+              range = Math.round(range * 1.25);
+              rate = +(rate * 0.82).toFixed(3);
+            } else {
+              rate = +(rate * 1.15).toFixed(3);
+            }
+          } else if (state.weatherType === "ionstorm") {
+            if (tower.type === "tesla" || tower.type === "railgun") {
+              rate = +(rate * 0.76).toFixed(3);
+            }
+          }
+        }
+        return { ...base, dmg, range, rate };
       }
 
       function upgradeTower(towerId) {
         const tower = state.towers.find((t) => t.id === towerId);
         if (!tower || tower.level >= 3) return false;
-        const cur = getTowerStats(tower);
+        const cur = TOWER_DEFS[tower.type].levels[tower.level - 1];
         if (state.gold < cur.upgCost) {
           showToast("金币不足，无法升级");
           return false;
@@ -1174,8 +1586,7 @@
       function cycleTargetMode(towerId) {
         const tower = state.towers.find((t) => t.id === towerId);
         if (!tower) return null;
-        const idx = TARGET_MODES.indexOf(tower.targetMode);
-        tower.targetMode = TARGET_MODES[(idx + 1) % TARGET_MODES.length];
+        tower.targetMode = TARGET_MODES[(TARGET_MODES.indexOf(tower.targetMode) + 1) % TARGET_MODES.length];
         updateUI();
         return tower.targetMode;
       }
@@ -1214,6 +1625,14 @@
 
       function pickTarget(tower, range) {
         const rSq = range * range;
+        // 1. Marked crystal priority ONLY during active combat
+        if (state.waveActive && state.markedCrystalId !== null) {
+          const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
+          if (mc && distSq(tower.x, tower.y, mc.x, mc.y) <= rSq) {
+            return { isCrystal: true, crystal: mc, x: mc.x, y: mc.y };
+          }
+        }
+        // 2. Enemy target selection
         let best = null;
         let bestScore = -Infinity;
         for (const e of state.enemies) {
@@ -1223,17 +1642,31 @@
           let score = 0;
           switch (tower.targetMode) {
             case "first":  score = e.progress; break;
-            case "strong": score = e.hp * 1000 + e.progress; break;
-            case "weak":   score = -e.hp * 1000 + e.progress; break;
+            case "strong": score = (e.hp + e.shield) * 1000 + e.progress; break;
+            case "weak":   score = -(e.hp + e.shield) * 1000 + e.progress; break;
             case "close":  score = -dSq; break;
           }
           if (score > bestScore) { bestScore = score; best = e; }
         }
-        return best;
+        if (best) return best;
+        // 3. Auto-target closest crystal if idle during active wave (non-cryo)
+        if (state.waveActive && tower.type !== "cryo" && state.crystals.length > 0) {
+          let bestC = null;
+          let bestDSq = rSq;
+          for (const c of state.crystals) {
+            if (c.hp <= 0) continue;
+            const d2 = distSq(tower.x, tower.y, c.x, c.y);
+            if (d2 <= bestDSq) { bestDSq = d2; bestC = c; }
+          }
+          if (bestC) return { isCrystal: true, crystal: bestC, x: bestC.x, y: bestC.y };
+        }
+        return null;
       }
 
       function fireTower(tower, target, stats) {
-        tower.angle = Math.atan2(target.y - tower.y, target.x - tower.x);
+        const isCry = !!target.isCrystal;
+        const tx = target.x, ty = target.y;
+        tower.angle = Math.atan2(ty - tower.y, tx - tower.x);
         tower.recoil = 1.0;
 
         if (tower.type === "vulcan") {
@@ -1241,8 +1674,10 @@
           const mx = tower.x + Math.cos(tower.angle) * 20;
           const my = tower.y + Math.sin(tower.angle) * 20;
           state.projectiles.push({
-            kind: "bullet", x: mx, y: my, targetId: target.id, tx: target.x, ty: target.y,
-            speed: 560, dmg: stats.dmg, armorIgnore: 0,
+            kind: "bullet", x: mx, y: my,
+            targetId: isCry ? null : target.id,
+            crystalId: isCry ? target.crystal.id : null,
+            tx, ty, speed: 560, dmg: stats.dmg, armorIgnore: 0,
             shred: stats.shred || 0, shredDur: stats.shredDur || 0,
             color: "#fbbf24", towerId: tower.id
           });
@@ -1259,69 +1694,82 @@
             if (stats.brittle) e.brittleTimer = Math.max(e.brittleTimer, stats.slowDur);
             damageEnemy(e, stats.dmg, 0.25, tower);
           }
+          if (state.waveActive && state.markedCrystalId !== null) {
+            const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
+            if (mc && distSq(tower.x, tower.y, mc.x, mc.y) <= rSq) damageCrystal(mc, stats.dmg, tower);
+          }
         } else if (tower.type === "mortar") {
           sound.play("mortar");
           const mx = tower.x + Math.cos(tower.angle) * 16;
           const my = tower.y + Math.sin(tower.angle) * 16;
-          const dist = Math.hypot(target.x - mx, target.y - my);
-          const flight = Math.max(0.32, Math.min(0.75, dist / 330));
+          const flight = Math.max(0.32, Math.min(0.75, Math.hypot(tx - mx, ty - my) / 330));
           state.projectiles.push({
-            kind: "shell", sx: mx, sy: my, x: mx, y: my, tx: target.x, ty: target.y,
+            kind: "shell", sx: mx, sy: my, x: mx, y: my, tx, ty,
             t: 0, dur: flight, dmg: stats.dmg, splash: stats.splash,
             armorIgnore: stats.armorIgnore, burn: !!stats.burn, towerId: tower.id
           });
         } else if (tower.type === "tesla") {
           sound.play("tesla");
-          const hitSet = new Set([target.id]);
-          const chainPts = [{ x: tower.x, y: tower.y - 6 }, { x: target.x, y: target.y }];
-          let curDmg = stats.dmg;
-          if (stats.stun) {
-            const maxStun = target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun;
-            target.stunTimer = Math.max(target.stunTimer, maxStun);
-          }
-          damageEnemy(target, curDmg, 1.0, tower);
-          let last = target;
-          const jumpSq = 110 * 110;
-          for (let c = 1; c < stats.chains; c++) {
-            curDmg *= 0.8;
-            let nextE = null;
-            let bestDSq = jumpSq;
-            for (const e of state.enemies) {
-              if (e.dead || hitSet.has(e.id)) continue;
-              const d2 = distSq(last.x, last.y, e.x, e.y);
-              if (d2 <= bestDSq) { bestDSq = d2; nextE = e; }
+          const chainPts = [{ x: tower.x, y: tower.y - 6 }, { x: tx, y: ty }];
+          if (isCry) {
+            damageCrystal(target.crystal, stats.dmg, tower);
+          } else {
+            const hitSet = new Set([target.id]);
+            let curDmg = stats.dmg;
+            if (stats.stun) {
+              target.stunTimer = Math.max(target.stunTimer, target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
             }
-            if (!nextE) break;
-            hitSet.add(nextE.id);
-            chainPts.push({ x: nextE.x, y: nextE.y });
-            damageEnemy(nextE, curDmg, 1.0, tower);
-            last = nextE;
+            damageEnemy(target, curDmg, 1.0, tower);
+            let last = target;
+            const jumpSq = 110 * 110;
+            for (let c = 1; c < stats.chains; c++) {
+              curDmg *= 0.8;
+              let nextE = null, bestDSq = jumpSq;
+              for (const e of state.enemies) {
+                if (e.dead || hitSet.has(e.id)) continue;
+                const d2 = distSq(last.x, last.y, e.x, e.y);
+                if (d2 <= bestDSq) { bestDSq = d2; nextE = e; }
+              }
+              if (!nextE) break;
+              hitSet.add(nextE.id);
+              chainPts.push({ x: nextE.x, y: nextE.y });
+              damageEnemy(nextE, curDmg, 1.0, tower);
+              last = nextE;
+            }
           }
           state.arcs.push({ pts: chainPts, life: 0.22, maxLife: 0.22 });
-          addParticles(target.x, target.y, "#fef08a", 5, 90, 2.2);
+          addParticles(tx, ty, "#fef08a", 5, 90, 2.2);
         } else if (tower.type === "railgun") {
           sound.play("railgun");
           const ex = tower.x + Math.cos(tower.angle) * stats.range;
           const ey = tower.y + Math.sin(tower.angle) * stats.range;
           state.beams.push({ x1: tower.x, y1: tower.y, x2: ex, y2: ey, width: stats.beamW, life: 0.28, maxLife: 0.28 });
-          const dx = Math.cos(tower.angle);
-          const dy = Math.sin(tower.angle);
+          const dx = Math.cos(tower.angle), dy = Math.sin(tower.angle);
           for (const e of state.enemies) {
             if (e.dead) continue;
-            const rx = e.x - tower.x;
-            const ry = e.y - tower.y;
+            const rx = e.x - tower.x, ry = e.y - tower.y;
             const proj = rx * dx + ry * dy;
             if (proj < -6 || proj > stats.range) continue;
-            const perp = Math.abs(rx * (-dy) + ry * dx);
-            if (perp <= stats.beamW * 0.5 + e.radius) {
+            if (Math.abs(rx * (-dy) + ry * dx) <= stats.beamW * 0.5 + e.radius) {
               damageEnemy(e, stats.dmg, 1.0, tower);
               addParticles(e.x, e.y, "#6ee7b7", 6, 110, 2.5);
+            }
+          }
+          for (let i = state.crystals.length - 1; i >= 0; i--) {
+            const c = state.crystals[i];
+            if (!state.waveActive) break;
+            const rx = c.x - tower.x, ry = c.y - tower.y;
+            const proj = rx * dx + ry * dy;
+            if (proj < -6 || proj > stats.range) continue;
+            if (Math.abs(rx * (-dy) + ry * dx) <= stats.beamW * 0.5 + 16) {
+              damageCrystal(c, stats.dmg, tower);
             }
           }
           addShake(0.08, 2.5);
         }
       }
 
+      // --- Simulation Step ---
       function stepSimulation(rawDt) {
         if (state.paused || state.gameOver) return;
         const dt = Math.min(rawDt, 0.05) * state.speed;
@@ -1329,6 +1777,43 @@
         if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - rawDt);
         if (state.waveActive && state.orbitalCd > 0) state.orbitalCd = Math.max(0, state.orbitalCd - dt);
 
+        // Dynamic Stage Weather Cycle
+        if (state.weatherType !== "none") {
+          if (state.waveActive) {
+            state.weatherTimer -= dt;
+            if (state.weatherTimer <= 0) {
+              state.weatherActive = !state.weatherActive;
+              if (state.weatherType === "blizzard") {
+                state.weatherTimer = state.weatherActive ? 3.8 : 14.0;
+                if (state.weatherActive) showToast("暴风雪降临！霜脉强化 +30% / 其它炮塔减速");
+              } else if (state.weatherType === "ionstorm") {
+                state.weatherTimer = state.weatherActive ? 4.0 : 12.0;
+                if (state.weatherActive) showToast("电磁风暴！磁暴与电磁炮充能加速 24%");
+              }
+            }
+          } else {
+            state.weatherActive = false;
+          }
+          if (state.weatherType === "blizzard") {
+            const mult = state.weatherActive ? 1.8 : 0.7;
+            for (const f of state.weatherFlakes) {
+              f.x += f.vx * mult * dt;
+              f.y += f.vy * mult * dt;
+              if (f.y > LOGICAL_H + 8) { f.y = -8; f.x = Math.random() * (LOGICAL_W + 120); }
+              if (f.x < -12) f.x = LOGICAL_W + 12;
+            }
+          } else if (state.weatherType === "ionstorm" && state.weatherActive) {
+            for (const f of state.weatherFlakes) {
+              f.life -= dt;
+              if (f.life <= 0) { f.x = Math.random() * LOGICAL_W; f.y = Math.random() * LOGICAL_H; f.life = 0.16 + Math.random() * 0.25; f.maxLife = f.life; }
+            }
+          }
+        }
+
+        // Crystal hit flash decay
+        for (const c of state.crystals) if (c.hitFlash > 0) c.hitFlash -= dt;
+
+        // Spawn Queue
         if (state.spawnQueue.length > 0) {
           state.spawnTimer -= dt;
           while (state.spawnTimer <= 0 && state.spawnQueue.length > 0) {
@@ -1338,6 +1823,7 @@
           }
         }
 
+        // Orbital Strikes
         for (let i = state.orbitalStrikes.length - 1; i >= 0; i--) {
           const s = state.orbitalStrikes[i];
           s.timer -= dt;
@@ -1350,17 +1836,20 @@
             addParticles(s.x, s.y, "#fef08a", 20, 150, 3.2);
             const rSq = s.radius * s.radius;
             for (const e of state.enemies) {
-              if (e.dead) continue;
-              if (distSq(s.x, s.y, e.x, e.y) <= rSq) {
-                damageEnemy(e, s.dmg, 1.0, null);
-                e.stunTimer = Math.max(e.stunTimer, e.type === "titan" ? 0.3 : 0.9);
-              }
+              if (e.dead || distSq(s.x, s.y, e.x, e.y) > rSq) continue;
+              damageEnemy(e, s.dmg, 1.0, null);
+              e.stunTimer = Math.max(e.stunTimer, e.type === "titan" ? 0.3 : 0.9);
+            }
+            for (let ci = state.crystals.length - 1; ci >= 0; ci--) {
+              const c = state.crystals[ci];
+              if (distSq(s.x, s.y, c.x, c.y) <= rSq) damageCrystal(c, s.dmg, null);
             }
             addFloatText(s.x, s.y - 18, `-${s.dmg}`, "#fde047");
             state.orbitalStrikes.splice(i, 1);
           }
         }
 
+        // Burning Embers
         for (let i = state.burnZones.length - 1; i >= 0; i--) {
           const bz = state.burnZones[i];
           bz.life -= dt;
@@ -1377,6 +1866,8 @@
           if (bz.life <= 0) state.burnZones.splice(i, 1);
         }
 
+        // Update Enemies
+        const ionSpeedBoost = state.weatherActive && state.weatherType === "ionstorm" ? 1.10 : 1.0;
         for (let i = state.enemies.length - 1; i >= 0; i--) {
           const e = state.enemies[i];
           if (e.dead) { state.enemies.splice(i, 1); continue; }
@@ -1386,6 +1877,13 @@
           if (e.shredTimer > 0) e.shredTimer -= dt;
           if (e.stunTimer > 0) e.stunTimer -= dt;
 
+          // Shielder Regen
+          if (e.maxShield > 0 && e.shield < e.maxShield) {
+            if (e.shieldRegenDelay > 0) e.shieldRegenDelay -= dt;
+            else e.shield = Math.min(e.maxShield, e.shield + 22 * dt);
+          }
+
+          // Mender Heal Pulse
           if (e.type === "mender") {
             e.healTimer -= dt;
             if (e.healTimer <= 0) {
@@ -1403,11 +1901,23 @@
 
           if (e.stunTimer <= 0) {
             const pts = state.pathsPx[e.pathIndex];
-            let remain = e.speed * (1 - e.slowPct) * dt;
+            let remain = e.speed * ionSpeedBoost * (1 - e.slowPct) * dt;
             while (remain > 0 && e.segIndex < pts.length - 1) {
               const targetPt = pts[e.segIndex + 1];
-              const dx = targetPt.x - e.x;
-              const dy = targetPt.y - e.y;
+              if (targetPt.teleport) {
+                const dx = targetPt.x - e.x, dy = targetPt.y - e.y;
+                if (Math.hypot(dx, dy) > 1 && e.segIndex < pts.length - 1) {
+                  addParticles(e.x, e.y, "#06b6d4", 10, 95, 2.8);
+                  e.x = targetPt.x;
+                  e.y = targetPt.y;
+                  e.segIndex += 1;
+                  e.progress += 60;
+                  sound.play("teleport");
+                  addParticles(e.x, e.y, "#f59e0b", 10, 95, 2.8);
+                  continue;
+                }
+              }
+              const dx = targetPt.x - e.x, dy = targetPt.y - e.y;
               const d = Math.hypot(dx, dy);
               if (d <= remain) {
                 e.x = targetPt.x;
@@ -1440,6 +1950,7 @@
           }
         }
 
+        // Update Towers
         for (const t of state.towers) {
           if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 6);
           if (t.cooldown > 0) t.cooldown -= dt;
@@ -1450,18 +1961,23 @@
           }
         }
 
+        // Update Projectiles
         for (let i = state.projectiles.length - 1; i >= 0; i--) {
           const p = state.projectiles[i];
           const srcTower = state.towers.find((t) => t.id === p.towerId) || null;
           if (p.kind === "bullet") {
-            const target = state.enemies.find((e) => e.id === p.targetId && !e.dead);
-            if (target) { p.tx = target.x; p.ty = target.y; }
-            const dx = p.tx - p.x;
-            const dy = p.ty - p.y;
+            const crystal = p.crystalId ? state.crystals.find((c) => c.id === p.crystalId && c.hp > 0) : null;
+            const target = p.targetId ? state.enemies.find((e) => e.id === p.targetId && !e.dead) : null;
+            if (crystal) { p.tx = crystal.x; p.ty = crystal.y; }
+            else if (target) { p.tx = target.x; p.ty = target.y; }
+            const dx = p.tx - p.x, dy = p.ty - p.y;
             const d = Math.hypot(dx, dy);
             const step = p.speed * dt;
             if (d <= step + 6) {
-              if (target) {
+              if (crystal) {
+                damageCrystal(crystal, p.dmg, srcTower);
+                addParticles(p.tx, p.ty, "#34d399", 4, 65, 2);
+              } else if (target) {
                 if (p.shred > 0) {
                   target.shredAmount = Math.max(target.shredAmount, p.shred);
                   target.shredTimer = Math.max(target.shredTimer, p.shredDur);
@@ -1486,6 +2002,12 @@
                 if (e.dead || distSq(p.tx, p.ty, e.x, e.y) > rSq) continue;
                 damageEnemy(e, p.dmg, p.armorIgnore, srcTower);
               }
+              if (state.waveActive) {
+                for (let ci = state.crystals.length - 1; ci >= 0; ci--) {
+                  const c = state.crystals[ci];
+                  if (distSq(p.tx, p.ty, c.x, c.y) <= rSq) damageCrystal(c, p.dmg, srcTower);
+                }
+              }
               if (p.burn) {
                 state.burnZones.push({ x: p.tx, y: p.ty, radius: p.splash * 0.65, life: 2.5, tick: 0.25, towerId: p.towerId });
               }
@@ -1497,6 +2019,7 @@
           }
         }
 
+        // VFX decay
         for (let i = state.beams.length - 1; i >= 0; i--) { state.beams[i].life -= dt; if (state.beams[i].life <= 0) state.beams.splice(i, 1); }
         for (let i = state.arcs.length - 1; i >= 0; i--) { state.arcs[i].life -= dt; if (state.arcs[i].life <= 0) state.arcs.splice(i, 1); }
         for (let i = state.pulses.length - 1; i >= 0; i--) {
@@ -1517,15 +2040,23 @@
           if (ft.life <= 0) state.floatTexts.splice(i, 1);
         }
 
+        // Wave Clear
         if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
           state.waveActive = false;
+          state.weatherActive = false;
           const clearBonus = 30 + state.wave * 10;
           state.gold += clearBonus;
           state.score += clearBonus * 3;
           addFloatText(LOGICAL_W / 2, LOGICAL_H / 2 - 40, `波次肃清 +${clearBonus}g`, "#34d399");
-          if (state.wave === 12 && !state.endless && !state.victoryShown) {
+          if (state.wave === state.totalWaves && !state.endless && !state.victoryShown) {
             state.victoryShown = true;
-            showEndOverlay(true);
+            const earnedStars = state.coreHp === MAX_CORE_HP ? 3 : state.coreHp >= 12 ? 2 : 1;
+            const prevStars = saveData.stars[state.mapId] || 0;
+            if (earnedStars > prevStars) saveData.stars[state.mapId] = earnedStars;
+            const prevBest = saveData.bestScore[state.mapId] || 0;
+            if (state.score > prevBest) saveData.bestScore[state.mapId] = state.score;
+            persistSave();
+            showEndOverlay(true, earnedStars);
           } else {
             showToast(`第 ${state.wave} 波肃清，奖励 +${clearBonus}g`);
           }
@@ -1533,6 +2064,7 @@
         }
       }
 
+      // --- Rendering ---
       const canvas = document.getElementById("game-canvas");
       const ctx = canvas ? canvas.getContext("2d") : null;
 
@@ -1544,18 +2076,18 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
-      function drawRoundedRect(x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + w - r, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-        ctx.lineTo(x + w, y + h - r);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-        ctx.lineTo(x + r, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
+      function drawRoundedRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
       }
 
       function drawTowerSprite(tower, alpha = 1) {
@@ -1564,22 +2096,16 @@
         ctx.translate(tower.x, tower.y);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = palette.shadow;
-        ctx.beginPath();
-        ctx.arc(0, 3, 21, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 3, 21, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = palette.towerBase;
-        ctx.strokeStyle = def.color;
-        ctx.lineWidth = 1.6 + (tower.level - 1) * 0.7;
-        drawRoundedRect(-20, -20, 40, 40, 9);
-        ctx.fill();
-        ctx.stroke();
+        ctx.strokeStyle = tower.boosted ? "#fbbf24" : def.color;
+        ctx.lineWidth = (tower.boosted ? 2.4 : 1.6) + (tower.level - 1) * 0.65;
+        drawRoundedRect(ctx, -20, -20, 40, 40, 9); ctx.fill(); ctx.stroke();
 
         for (let i = 0; i < tower.level; i++) {
           const px = (i - (tower.level - 1) / 2) * 9;
           ctx.fillStyle = def.color;
-          ctx.beginPath();
-          ctx.arc(px, 14, 2.5, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(px, 14, 2.5, 0, Math.PI * 2); ctx.fill();
         }
 
         const recoilShift = -(tower.recoil || 0) * 4.5;
@@ -1588,74 +2114,36 @@
           ctx.fillStyle = "#475569";
           ctx.fillRect(4 + recoilShift, -7, 19, 5);
           ctx.fillRect(4 + recoilShift, 2, 19, 5);
-          ctx.fillStyle = def.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, 11, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#fef3c7";
-          ctx.beginPath();
-          ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fef3c7"; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
         } else if (tower.type === "cryo") {
-          ctx.rotate(state.time * 1.1);
-          ctx.strokeStyle = "#67e8f9";
-          ctx.lineWidth = 2.4;
+          ctx.rotate(state.time * (state.weatherActive && state.weatherType === "blizzard" ? 2.2 : 1.1));
+          ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 2.4;
           for (let i = 0; i < 6; i++) {
             const a = (i * Math.PI) / 3;
-            ctx.beginPath();
-            ctx.moveTo(0, 0);
-            ctx.lineTo(Math.cos(a) * 14, Math.sin(a) * 14);
-            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * 14, Math.sin(a) * 14); ctx.stroke();
           }
-          ctx.fillStyle = def.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#ecfeff";
-          ctx.beginPath();
-          ctx.arc(0, 0, 4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(0, 0, 8.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#ecfeff"; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
         } else if (tower.type === "mortar") {
           ctx.rotate(tower.angle);
-          ctx.fillStyle = "#334155";
-          ctx.fillRect(-10 + recoilShift, -8, 28, 16);
-          ctx.fillStyle = def.color;
-          ctx.fillRect(10 + recoilShift, -6.5, 9, 13);
-          ctx.fillStyle = "#1e293b";
-          ctx.beginPath();
-          ctx.arc(-2 + recoilShift * 0.5, 0, 7, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = "#334155"; ctx.fillRect(-10 + recoilShift, -8, 28, 16);
+          ctx.fillStyle = def.color; ctx.fillRect(10 + recoilShift, -6.5, 9, 13);
+          ctx.fillStyle = "#1e293b"; ctx.beginPath(); ctx.arc(-2 + recoilShift * 0.5, 0, 7, 0, Math.PI * 2); ctx.fill();
         } else if (tower.type === "tesla") {
-          ctx.fillStyle = "#334155";
-          ctx.beginPath();
-          ctx.arc(0, 0, 12, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, 9 + Math.sin(state.time * 8) * 1.2, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = def.color;
-          ctx.beginPath();
-          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = "#fef9c3";
-          ctx.beginPath();
-          ctx.arc(0, 0, 3, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = "#334155"; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, 0, 9 + Math.sin(state.time * 8) * 1.2, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(0, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#fef9c3"; ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
         } else if (tower.type === "railgun") {
           ctx.rotate(tower.angle);
-          ctx.fillStyle = "#1e293b";
-          ctx.fillRect(-12 + recoilShift, -8, 20, 16);
+          ctx.fillStyle = "#1e293b"; ctx.fillRect(-12 + recoilShift, -8, 20, 16);
           ctx.fillStyle = def.color;
           ctx.fillRect(2 + recoilShift, -6.5, 25, 3.8);
           ctx.fillRect(2 + recoilShift, 2.7, 25, 3.8);
-          ctx.fillStyle = "#a7f3d0";
-          ctx.fillRect(6 + recoilShift, -1.6, 17, 3.2);
-          ctx.fillStyle = def.color;
-          ctx.beginPath();
-          ctx.arc(-3 + recoilShift * 0.4, 0, 6.5, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillStyle = "#a7f3d0"; ctx.fillRect(6 + recoilShift, -1.6, 17, 3.2);
+          ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(-3 + recoilShift * 0.4, 0, 6.5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
       }
@@ -1666,62 +2154,60 @@
         if (e.slowTimer > 0) {
           ctx.strokeStyle = e.brittleTimer > 0 ? "#22d3ee" : "rgba(6, 182, 212, 0.7)";
           ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(0, 0, e.radius + 4, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, e.radius + 4, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (e.shield > 0) {
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+          ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(0, 0, e.radius + 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.fillStyle = palette.shadow;
-        ctx.beginPath();
-        ctx.ellipse(0, e.radius * 0.5, e.radius * 0.9, e.radius * 0.5, 0, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, e.radius * 0.5, e.radius * 0.9, e.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill();
 
         ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.6;
         if (e.type === "scout") {
           ctx.rotate(e.angle);
-          ctx.beginPath();
-          ctx.moveTo(e.radius + 2, 0);
-          ctx.lineTo(-e.radius, -e.radius * 0.85);
-          ctx.lineTo(-e.radius * 0.55, 0);
-          ctx.lineTo(-e.radius, e.radius * 0.85);
-          ctx.closePath();
+          ctx.beginPath(); ctx.moveTo(e.radius + 2, 0); ctx.lineTo(-e.radius, -e.radius * 0.85); ctx.lineTo(-e.radius * 0.55, 0); ctx.lineTo(-e.radius, e.radius * 0.85); ctx.closePath();
           ctx.fill(); ctx.stroke();
         } else if (e.type === "walker") {
           ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.fillStyle = "#fef3c7"; ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
         } else if (e.type === "bastion") {
           ctx.rotate(e.angle);
-          drawRoundedRect(-e.radius, -e.radius * 0.85, e.radius * 2, e.radius * 1.7, 4);
-          ctx.fill(); ctx.stroke();
+          drawRoundedRect(ctx, -e.radius, -e.radius * 0.85, e.radius * 2, e.radius * 1.7, 4); ctx.fill(); ctx.stroke();
           ctx.fillStyle = "#64748b"; ctx.fillRect(-5, -e.radius * 0.65, 10, e.radius * 1.3);
         } else if (e.type === "sprinter") {
           ctx.rotate(e.angle);
-          ctx.beginPath();
-          ctx.moveTo(e.radius + 4, 0);
-          ctx.lineTo(0, -e.radius * 0.8);
-          ctx.lineTo(-e.radius, 0);
-          ctx.lineTo(0, e.radius * 0.8);
-          ctx.closePath();
+          ctx.beginPath(); ctx.moveTo(e.radius + 4, 0); ctx.lineTo(0, -e.radius * 0.8); ctx.lineTo(-e.radius, 0); ctx.lineTo(0, e.radius * 0.8); ctx.closePath();
           ctx.fill(); ctx.stroke();
         } else if (e.type === "mender") {
           ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = "#ecfdf5";
-          ctx.fillRect(-2.5, -7, 5, 14);
-          ctx.fillRect(-7, -2.5, 14, 5);
+          ctx.fillStyle = "#ecfdf5"; ctx.fillRect(-2.5, -7, 5, 14); ctx.fillRect(-7, -2.5, 14, 5);
+        } else if (e.type === "shielder") {
+          ctx.rotate(e.angle);
+          ctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const px = Math.cos(a) * e.radius, py = Math.sin(a) * e.radius;
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.arc(2, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+        } else if (e.type === "splitter") {
+          ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#fef08a";
+          ctx.beginPath(); ctx.arc(-4.5, -2.5, 3.8, 0, Math.PI * 2); ctx.arc(4.5, 2.5, 3.8, 0, Math.PI * 2); ctx.fill();
         } else if (e.type === "titan") {
           ctx.rotate(e.angle);
-          drawRoundedRect(-e.radius, -e.radius * 0.88, e.radius * 2, e.radius * 1.76, 6);
-          ctx.fill();
-          ctx.lineWidth = 2.6;
-          ctx.strokeStyle = "#facc15";
-          ctx.stroke();
-          ctx.fillStyle = "#facc15";
-          ctx.beginPath(); ctx.arc(4, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+          drawRoundedRect(ctx, -e.radius, -e.radius * 0.88, e.radius * 2, e.radius * 1.76, 6); ctx.fill();
+          ctx.lineWidth = 2.6; ctx.strokeStyle = "#facc15"; ctx.stroke();
+          ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(4, 0, 6.5, 0, Math.PI * 2); ctx.fill();
         }
         ctx.restore();
 
-        const barW = e.type === "titan" ? 44 : Math.max(22, e.radius * 1.9);
+        const barW = e.type === "titan" ? 44 : Math.max(24, e.radius * 1.9);
         const barH = e.type === "titan" ? 5 : 4;
         const bx = e.x - barW / 2;
         const by = e.y - e.radius - 10;
@@ -1730,44 +2216,61 @@
         ctx.fillRect(bx, by, barW, barH);
         ctx.fillStyle = ratio > 0.5 ? "#10b981" : ratio > 0.25 ? "#f59e0b" : "#ef4444";
         ctx.fillRect(bx, by, barW * ratio, barH);
-        if (e.shredTimer > 0) {
-          ctx.fillStyle = "#fbbf24";
-          ctx.fillRect(bx + barW + 2, by, 3, barH);
+        if (e.maxShield > 0 && e.shield > 0) {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+          ctx.fillRect(bx, by - 4, barW, 3);
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(bx, by - 4, barW * Math.min(1, e.shield / e.maxShield), 3);
         }
+        if (e.shredTimer > 0) { ctx.fillStyle = "#fbbf24"; ctx.fillRect(bx + barW + 2, by, 3, barH); }
         if (e.stunTimer > 0) {
-          ctx.strokeStyle = "#fef08a";
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(e.x, e.y - e.radius - 14, 3, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.arc(e.x, e.y - e.radius - 16, 3, 0, Math.PI * 2); ctx.stroke();
         }
       }
 
       function render() {
         if (!ctx) return;
         ctx.save();
-        if (state.shakeTime > 0) {
-          ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
-        }
+        if (state.shakeTime > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
+
+        // Terrain tiles
         for (let y = 0; y < ROWS; y++) {
           for (let x = 0; x < COLS; x++) {
             ctx.fillStyle = (x + y) % 2 === 0 ? palette.groundA : palette.groundB;
             ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
           }
         }
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
+
+        // Carved paths (break across teleport jumps!)
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
         for (const pts of state.pathsPx) {
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-          ctx.strokeStyle = palette.pathOuter; ctx.lineWidth = 46; ctx.stroke();
-          ctx.strokeStyle = palette.pathInner; ctx.lineWidth = 38; ctx.stroke();
+          for (let i = 1; i < pts.length; i++) {
+            if (pts[i].teleport) continue;
+            ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y);
+            ctx.strokeStyle = palette.pathOuter; ctx.lineWidth = 46; ctx.stroke();
+            ctx.strokeStyle = palette.pathInner; ctx.lineWidth = 38; ctx.stroke();
+          }
         }
+
+        // Portal link lines
+        for (const p of state.portals) {
+          ctx.save();
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = 0.42;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath(); ctx.moveTo(p.inX, p.inY); ctx.lineTo(p.outX, p.outY); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        // Flow chevrons
         ctx.fillStyle = palette.pathDash;
         for (const pts of state.pathsPx) {
           const offset = (state.time * 28) % 64;
           for (let i = 0; i < pts.length - 1; i++) {
+            if (pts[i + 1].teleport) continue;
             const a = pts[i], b = pts[i + 1];
             const dx = b.x - a.x, dy = b.y - a.y;
             const len = Math.hypot(dx, dy);
@@ -1776,61 +2279,113 @@
               ctx.save();
               ctx.translate(a.x + (dx / len) * d, a.y + (dy / len) * d);
               ctx.rotate(ang);
-              ctx.beginPath();
-              ctx.moveTo(5, 0); ctx.lineTo(-4, -5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 5);
-              ctx.closePath(); ctx.fill();
+              ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
               ctx.restore();
             }
           }
         }
-        for (const [ox, oy] of state.obstacles) {
-          const cx = ox * TILE + TILE / 2;
-          const cy = oy * TILE + TILE / 2;
-          ctx.fillStyle = palette.shadow;
-          drawRoundedRect(cx - 21, cy - 17, 42, 40, 9); ctx.fill();
-          ctx.fillStyle = palette.obstacleFill;
-          ctx.strokeStyle = palette.obstacleStroke;
-          ctx.lineWidth = 1.5;
-          drawRoundedRect(cx - 21, cy - 21, 42, 40, 9); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = palette.obstacleTop;
-          drawRoundedRect(cx - 14, cy - 15, 28, 22, 6); ctx.fill();
-        }
-        for (const [sx, sy] of state.spawnTiles) {
-          const cx = sx * TILE + TILE / 2;
-          const cy = sy * TILE + TILE / 2;
-          ctx.strokeStyle = palette.spawnColor;
-          ctx.lineWidth = 2.5;
+
+        // Boost Pads
+        for (const [bx, by] of state.boostTiles) {
+          const cx = bx * TILE + TILE / 2, cy = by * TILE + TILE / 2;
+          ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
+          ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
+          ctx.lineWidth = 1.8;
+          drawRoundedRect(ctx, bx * TILE + 8, by * TILE + 8, TILE - 16, TILE - 16, 8); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(cx, cy, 18 * (1 + Math.sin(state.time * 4) * 0.1), 0, Math.PI * 2);
+          ctx.moveTo(cx - 8, cy + 5); ctx.lineTo(cx, cy - 3); ctx.lineTo(cx + 8, cy + 5);
+          ctx.moveTo(cx - 8, cy - 2); ctx.lineTo(cx, cy - 10); ctx.lineTo(cx + 8, cy - 2);
           ctx.stroke();
+        }
+
+        // Obstacles
+        for (const [ox, oy] of state.obstacles) {
+          const cx = ox * TILE + TILE / 2, cy = oy * TILE + TILE / 2;
+          ctx.fillStyle = palette.shadow; drawRoundedRect(ctx, cx - 21, cy - 17, 42, 40, 9); ctx.fill();
+          ctx.fillStyle = palette.obstacleFill; ctx.strokeStyle = palette.obstacleStroke; ctx.lineWidth = 1.5;
+          drawRoundedRect(ctx, cx - 21, cy - 21, 42, 40, 9); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = palette.obstacleTop; drawRoundedRect(ctx, cx - 14, cy - 15, 28, 22, 6); ctx.fill();
+        }
+
+        // Energy Crystals
+        for (const c of state.crystals) {
+          const marked = state.markedCrystalId === c.id;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          if (marked) {
+            ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(0, 0, 23 + Math.sin(state.time * 8) * 1.5, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.fillStyle = palette.shadow;
+          ctx.beginPath(); ctx.ellipse(0, 12, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+          const bodyCol = c.hitFlash > 0 ? "#ffffff" : c.revealsBoost ? "#f59e0b" : "#10b981";
+          const hiCol = c.revealsBoost ? "#fef08a" : "#a7f3d0";
+          ctx.fillStyle = bodyCol; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, -4); ctx.lineTo(9, 13); ctx.lineTo(-9, 13); ctx.lineTo(-13, -4); ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = hiCol;
+          ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(7, -3); ctx.lineTo(0, 5); ctx.lineTo(-7, -3); ctx.closePath(); ctx.fill();
+          ctx.restore();
+          // Crystal HP bar
+          const bw = 34, bx = c.x - bw / 2, by = c.y - 25;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.8)"; ctx.fillRect(bx, by, bw, 4);
+          ctx.fillStyle = c.revealsBoost ? "#fbbf24" : "#34d399";
+          ctx.fillRect(bx, by, bw * Math.max(0, c.hp / c.maxHp), 4);
+        }
+
+        // Portals
+        for (const p of state.portals) {
+          for (const [px, py, tag] of [[p.inX, p.inY, `${p.label}入`], [p.outX, p.outY, `${p.label}出`]]) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.strokeStyle = p.color; ctx.lineWidth = 2.6;
+            ctx.rotate(state.time * (tag.endsWith("入") ? 2.4 : -2.4));
+            ctx.setLineDash([8, 5]);
+            ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = p.color; ctx.globalAlpha = 0.22;
+            ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(tag, px, py + 0.5);
+          }
+        }
+
+        // Spawns
+        for (const [sx, sy] of state.spawnTiles) {
+          const cx = sx * TILE + TILE / 2, cy = sy * TILE + TILE / 2;
+          ctx.strokeStyle = palette.spawnColor; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(cx, cy, 18 * (1 + Math.sin(state.time * 4) * 0.1), 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = palette.spawnColor;
           ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("敌", cx, cy + 0.5);
         }
+
+        // Core
         {
-          const cx = state.coreTile[0] * TILE + TILE / 2;
-          const cy = state.coreTile[1] * TILE + TILE / 2;
+          const cx = state.coreTile[0] * TILE + TILE / 2, cy = state.coreTile[1] * TILE + TILE / 2;
           ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
-          ctx.beginPath();
-          ctx.arc(cx, cy, 24 * (1 + Math.sin(state.time * 3) * 0.08), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = palette.coreColor;
-          ctx.strokeStyle = "#d1fae5";
-          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(cx, cy, 24 * (1 + Math.sin(state.time * 3) * 0.08), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = palette.coreColor; ctx.strokeStyle = "#d1fae5"; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.fillStyle = "#ffffff";
           ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText(`${state.coreHp}`, cx, cy + 0.5);
         }
+
+        // Placement ticks
         if (state.selectedBuild && !state.orbitalMode) {
           for (let y = 0; y < ROWS; y++) {
             for (let x = 0; x < COLS; x++) {
               if (!canPlaceTower(x, y)) continue;
               const px = x * TILE + 6, py = y * TILE + 6, pw = TILE - 12, ph = TILE - 12, tick = 7;
-              ctx.strokeStyle = palette.tickValid;
-              ctx.lineWidth = 1.4;
+              ctx.strokeStyle = state.grid[y][x] === 3 ? "#fbbf24" : palette.tickValid;
+              ctx.lineWidth = state.grid[y][x] === 3 ? 2 : 1.4;
               ctx.beginPath();
               ctx.moveTo(px, py + tick); ctx.lineTo(px, py); ctx.lineTo(px + tick, py);
               ctx.moveTo(px + pw - tick, py); ctx.lineTo(px + pw, py); ctx.lineTo(px + pw, py + tick);
@@ -1840,49 +2395,48 @@
             }
           }
         }
+
+        // Burn zones
         for (const bz of state.burnZones) {
           ctx.fillStyle = `rgba(234, 88, 12, ${Math.min(1, bz.life / 1.0) * 0.36})`;
           ctx.beginPath(); ctx.arc(bz.x, bz.y, bz.radius, 0, Math.PI * 2); ctx.fill();
         }
+        // Pulses
         for (const pl of state.pulses) {
           const a = Math.max(0, pl.life / pl.maxLife);
-          ctx.strokeStyle = pl.color;
-          ctx.globalAlpha = a * 0.78;
-          ctx.lineWidth = 3 * a + 1;
+          ctx.strokeStyle = pl.color; ctx.globalAlpha = a * 0.78; ctx.lineWidth = 3 * a + 1;
           ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.radius, 0, Math.PI * 2); ctx.stroke();
           ctx.globalAlpha = 1;
         }
+        // Selected range
         if (state.selectedTowerId) {
           const st = state.towers.find((t) => t.id === state.selectedTowerId);
           if (st) {
             ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
-            ctx.strokeStyle = TOWER_DEFS[st.type].color;
-            ctx.lineWidth = 1.6;
+            ctx.strokeStyle = TOWER_DEFS[st.type].color; ctx.lineWidth = 1.6;
             ctx.setLineDash([6, 5]);
             ctx.beginPath(); ctx.arc(st.x, st.y, getTowerStats(st).range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
             ctx.setLineDash([]);
           }
         }
+
         for (const t of state.towers) drawTowerSprite(t, 1);
         for (const e of state.enemies) drawEnemy(e);
+
+        // Projectiles
         for (const p of state.projectiles) {
           if (p.kind === "bullet") {
-            ctx.fillStyle = p.color;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
           } else if (p.kind === "shell") {
             const arcH = Math.sin(p.t * Math.PI) * 52;
-            ctx.fillStyle = palette.shadow;
-            ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#f97316";
-            ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 5.5, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = "#fef08a";
-            ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 2.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = palette.shadow; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 5.5, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 2.5, 0, Math.PI * 2); ctx.fill();
           }
         }
         for (const arc of state.arcs) {
           const a = arc.life / arc.maxLife;
-          ctx.strokeStyle = `rgba(254, 240, 138, ${a})`;
-          ctx.lineWidth = 3 * a + 1;
+          ctx.strokeStyle = `rgba(254, 240, 138, ${a})`; ctx.lineWidth = 3 * a + 1;
           ctx.beginPath(); ctx.moveTo(arc.pts[0].x, arc.pts[0].y);
           for (let i = 1; i < arc.pts.length; i++) {
             const prev = arc.pts[i - 1], cur = arc.pts[i];
@@ -1894,11 +2448,9 @@
         for (const b of state.beams) {
           const a = b.life / b.maxLife;
           ctx.lineCap = "round";
-          ctx.strokeStyle = `rgba(16, 185, 129, ${a * 0.7})`;
-          ctx.lineWidth = b.width * a;
+          ctx.strokeStyle = `rgba(16, 185, 129, ${a * 0.7})`; ctx.lineWidth = b.width * a;
           ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
-          ctx.strokeStyle = `rgba(236, 253, 245, ${a})`;
-          ctx.lineWidth = b.width * 0.35 * a;
+          ctx.strokeStyle = `rgba(236, 253, 245, ${a})`; ctx.lineWidth = b.width * 0.35 * a;
           ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
         }
         for (const s of state.orbitalStrikes) {
@@ -1916,16 +2468,47 @@
           ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
         }
         ctx.globalAlpha = 1;
+
+        // Weather Overlay Effects
+        if (state.weatherType === "blizzard") {
+          if (state.weatherActive) {
+            ctx.fillStyle = "rgba(186, 230, 253, 0.10)";
+            ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+          }
+          ctx.fillStyle = state.weatherActive ? "rgba(240, 249, 255, 0.78)" : "rgba(224, 242, 254, 0.34)";
+          for (const f of state.weatherFlakes) {
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (state.weatherType === "ionstorm" && state.weatherActive) {
+          ctx.fillStyle = "rgba(250, 204, 21, 0.08)";
+          ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+          ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+          ctx.lineWidth = 1.6;
+          for (const f of state.weatherFlakes) {
+            if (f.life > 0.05) {
+              ctx.beginPath();
+              ctx.moveTo(f.x, f.y);
+              ctx.lineTo(f.x + 12, f.y - 16);
+              ctx.lineTo(f.x + 4, f.y - 16);
+              ctx.lineTo(f.x + 16, f.y - 34);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Float text
         ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
         ctx.textAlign = "center";
         for (const ft of state.floatTexts) {
           ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
-          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+          ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
           ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
           ctx.fillStyle = ft.color;
           ctx.fillText(ft.text, ft.x, ft.y);
         }
         ctx.globalAlpha = 1;
+
+        // Hover preview
         if (state.orbitalMode && state.hoverPos) {
           const { x, y } = state.hoverPos;
           ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
@@ -1933,28 +2516,78 @@
           ctx.setLineDash([8, 6]);
           ctx.beginPath(); ctx.arc(x, y, ORBITAL_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(x - 16, y); ctx.lineTo(x + 16, y);
-          ctx.moveTo(x, y - 16); ctx.lineTo(x, y + 16);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(x - 16, y); ctx.lineTo(x + 16, y); ctx.moveTo(x, y - 16); ctx.lineTo(x, y + 16); ctx.stroke();
         } else if (state.selectedBuild && state.hoverTile) {
           const [gx, gy] = state.hoverTile;
           const valid = canPlaceTower(gx, gy) && state.gold >= TOWER_DEFS[state.selectedBuild].cost;
           const cx = gx * TILE + TILE / 2, cy = gy * TILE + TILE / 2;
-          const range = TOWER_DEFS[state.selectedBuild].levels[0].range;
-          ctx.fillStyle = valid ? "rgba(16, 185, 129, 0.12)" : "rgba(239, 68, 68, 0.14)";
-          ctx.strokeStyle = valid ? palette.tickValid : palette.tickBad;
+          const boosted = valid && state.grid[gy][gx] === 3;
+          const baseRange = TOWER_DEFS[state.selectedBuild].levels[0].range;
+          const range = Math.round(baseRange * (boosted ? 1.15 : 1));
+          ctx.fillStyle = valid ? (boosted ? "rgba(245, 158, 11, 0.16)" : "rgba(16, 185, 129, 0.12)") : "rgba(239, 68, 68, 0.14)";
+          ctx.strokeStyle = valid ? (boosted ? "#fbbf24" : palette.tickValid) : palette.tickBad;
           ctx.lineWidth = 1.6;
           ctx.setLineDash([5, 5]);
           ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.setLineDash([]);
-          drawTowerSprite({ type: state.selectedBuild, x: cx, y: cy, level: 1, angle: 0, recoil: 0 }, valid ? 0.85 : 0.45);
+          drawTowerSprite({ type: state.selectedBuild, x: cx, y: cy, level: 1, boosted, angle: 0, recoil: 0 }, valid ? 0.85 : 0.45);
         }
+
         ctx.restore();
       }
 
+      // --- Mini-map Renderer for Stage Select Modal ---
+      function renderMiniMap(mCanvas, stageDef) {
+        if (!mCanvas || !mCanvas.getContext) return;
+        const mctx = mCanvas.getContext("2d");
+        const W = 160, H = 100, sx = W / LOGICAL_W, sy = H / LOGICAL_H;
+        const bp = (BIOME_PALETTES[stageDef.biome] || BIOME_PALETTES.steel)[palette.isLight ? "light" : "dark"];
+        mctx.fillStyle = bp.groundA;
+        mctx.fillRect(0, 0, W, H);
+        mctx.lineCap = "round"; mctx.lineJoin = "round";
+        for (const path of stageDef.paths) {
+          for (let i = 1; i < path.length; i++) {
+            const p0 = path[i - 1], p1 = path[i];
+            const x0 = (p0[0] * TILE + TILE / 2) * sx, y0 = (p0[1] * TILE + TILE / 2) * sy;
+            const x1 = (p1[0] * TILE + TILE / 2) * sx, y1 = (p1[1] * TILE + TILE / 2) * sy;
+            if (p1[2] === "teleport") {
+              mctx.strokeStyle = "#06b6d4"; mctx.lineWidth = 1.2; mctx.setLineDash([3, 3]);
+              mctx.beginPath(); mctx.moveTo(x0, y0); mctx.lineTo(x1, y1); mctx.stroke(); mctx.setLineDash([]);
+              mctx.fillStyle = "#06b6d4"; mctx.beginPath(); mctx.arc(x0, y0, 3, 0, Math.PI * 2); mctx.arc(x1, y1, 3, 0, Math.PI * 2); mctx.fill();
+            } else {
+              mctx.strokeStyle = bp.pathInner; mctx.lineWidth = 6.5;
+              mctx.beginPath(); mctx.moveTo(x0, y0); mctx.lineTo(x1, y1); mctx.stroke();
+            }
+          }
+        }
+        for (const [bx, by] of (stageDef.boosts || [])) {
+          mctx.fillStyle = "#f59e0b";
+          mctx.fillRect(bx * 10 + 2, by * 10 + 2, 6, 6);
+        }
+        for (const [cx, cy, rev] of (stageDef.crystals || [])) {
+          mctx.fillStyle = rev ? "#fbbf24" : "#10b981";
+          mctx.beginPath(); mctx.arc(cx * 10 + 5, cy * 10 + 5, 2.8, 0, Math.PI * 2); mctx.fill();
+        }
+        for (const path of stageDef.paths) {
+          mctx.fillStyle = "#ef4444";
+          mctx.beginPath(); mctx.arc(path[0][0] * 10 + 5, path[0][1] * 10 + 5, 3.2, 0, Math.PI * 2); mctx.fill();
+        }
+        const core = stageDef.paths[0][stageDef.paths[0].length - 1];
+        mctx.fillStyle = "#10b981";
+        mctx.beginPath(); mctx.arc(core[0] * 10 + 5, core[1] * 10 + 5, 3.6, 0, Math.PI * 2); mctx.fill();
+      }
+
+      // --- DOM Refs ---
       const els = {
         mapSelect: document.getElementById("map-select"),
+        btnStageModal: document.getElementById("btn-stage-modal"),
+        stageBtnLabel: document.getElementById("stage-btn-label"),
+        hudStars: document.getElementById("hud-stars"),
+        weatherBadge: document.getElementById("weather-badge"),
+        stageModal: document.getElementById("stage-modal"),
+        stageGrid: document.getElementById("stage-grid"),
+        modalTotalStars: document.getElementById("modal-total-stars"),
+        btnCloseStageModal: document.getElementById("btn-close-stage-modal"),
         hudGold: document.getElementById("hud-gold"),
         hudHp: document.getElementById("hud-hp"),
         hudWave: document.getElementById("hud-wave"),
@@ -1972,6 +2605,7 @@
         inspDot: document.getElementById("insp-dot"),
         inspName: document.getElementById("insp-name"),
         inspLevel: document.getElementById("insp-level"),
+        inspBoost: document.getElementById("insp-boost"),
         inspKills: document.getElementById("insp-kills"),
         inspDmg: document.getElementById("insp-dmg"),
         inspRange: document.getElementById("insp-range"),
@@ -1983,10 +2617,12 @@
         toast: document.getElementById("canvas-toast"),
         endOverlay: document.getElementById("end-overlay"),
         endTitle: document.getElementById("end-title"),
+        endStars: document.getElementById("end-stars"),
         endSubtitle: document.getElementById("end-subtitle"),
         endWave: document.getElementById("end-wave"),
         endKills: document.getElementById("end-kills"),
         endScore: document.getElementById("end-score"),
+        btnNextStage: document.getElementById("btn-next-stage"),
         btnEndless: document.getElementById("btn-endless"),
         btnOverlayRestart: document.getElementById("btn-overlay-restart")
       };
@@ -1996,29 +2632,105 @@
         return acc;
       }, {});
 
+      function buildStageModalCards() {
+        if (!els.stageGrid || typeof document.createElement !== "function") return;
+        els.stageGrid.innerHTML = "";
+        const total = getTotalStars();
+        if (els.modalTotalStars) els.modalTotalStars.textContent = `★ ${total}/${STAGES.length * 3}`;
+        for (const s of STAGES) {
+          const earned = saveData.stars[s.id] || 0;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `stage-card${s.id === state.mapId ? " active" : ""}`;
+          btn.setAttribute("data-stage", s.id);
+          const thumb = document.createElement("canvas");
+          thumb.width = 160;
+          thumb.height = 100;
+          thumb.className = "stage-thumb";
+          renderMiniMap(thumb, s);
+
+          const title = document.createElement("div");
+          title.className = "stage-card-title";
+          title.innerHTML = `<span>第 ${s.code} 关 · ${s.name}</span><span class="stars-gold">${"★".repeat(earned)}${"☆".repeat(3 - earned)}</span>`;
+
+          const row = document.createElement("div");
+          row.className = "stage-card-row";
+          row.innerHTML = `<span>${BIOME_PALETTES[s.biome].name} · ${s.waves}波</span><span>难度 ${"★".repeat(s.difficulty)}</span>`;
+
+          const tag = document.createElement("div");
+          tag.className = "stage-tag";
+          tag.textContent = s.tag;
+
+          btn.appendChild(thumb);
+          btn.appendChild(title);
+          btn.appendChild(row);
+          btn.appendChild(tag);
+          btn.addEventListener("click", () => {
+            sound.unlock();
+            resetGame(s.id);
+            closeStageModal();
+            showToast(`已进入第 ${s.code} 关：${s.name}`);
+          });
+          els.stageGrid.appendChild(btn);
+        }
+      }
+
+      function openStageModal() {
+        buildStageModalCards();
+        if (els.stageModal) els.stageModal.classList.remove("hidden");
+      }
+      function closeStageModal() {
+        if (els.stageModal) els.stageModal.classList.add("hidden");
+      }
+
       function describeWave(waveNum) {
         const recipe = getWaveRecipe(waveNum);
         return `下一波：${recipe.map((g) => `${ENEMY_DEFS[g.type].name}×${g.count}`).join("、")}`;
       }
 
-      function showEndOverlay(isVictory) {
+      function showEndOverlay(isVictory, earnedStars = 0) {
         if (!els.endOverlay) return;
-        els.endTitle.textContent = isVictory ? "防线凯旋！" : "核心失守";
+        const stage = MAPS[state.mapId] || STAGES[0];
+        const hasNext = isVictory && state.stageIndex < STAGES.length - 1;
+        els.endTitle.textContent = isVictory ? `第 ${stage.code} 关胜利！` : "核心失守";
+        if (els.endStars) {
+          els.endStars.classList.toggle("hidden", !isVictory);
+          els.endStars.textContent = `${"★".repeat(earnedStars)}${"☆".repeat(3 - earnedStars)}`;
+        }
         els.endSubtitle.textContent = isVictory
-          ? "你已成功守住全部 12 波进攻，可以继续挑战无尽模式，或重新部署新地图。"
-          : "敌人突破了最后一道防线，调整炮塔组合与减速链再试一次。";
+          ? `已守住「${stage.name}」全部 ${state.totalWaves} 波进攻，星级已自动存档。`
+          : "敌人突破了最后一道防线，试试利用增幅台、晶簇或破盾电弧再战。";
         els.endWave.textContent = `${state.wave}`;
         els.endKills.textContent = `${state.kills}`;
         els.endScore.textContent = `${state.score}`;
-        els.btnEndless.classList.toggle("hidden", !isVictory);
+        if (els.btnNextStage) els.btnNextStage.classList.toggle("hidden", !hasNext);
+        if (els.btnEndless) els.btnEndless.classList.toggle("hidden", !isVictory);
         els.endOverlay.classList.remove("hidden");
       }
 
       function updateUI() {
         if (!els.hudGold) return;
+        const stage = MAPS[state.mapId] || STAGES[0];
+        if (els.stageBtnLabel) els.stageBtnLabel.textContent = `选关 · 第 ${stage.code} 关 ${stage.name}`;
+        if (els.hudStars) els.hudStars.textContent = `★ ${getTotalStars()}/${STAGES.length * 3}`;
+        if (els.weatherBadge) {
+          if (state.weatherType === "none") {
+            els.weatherBadge.classList.add("hidden");
+          } else {
+            els.weatherBadge.classList.remove("hidden", "active-blizzard", "active-ionstorm");
+            if (state.weatherType === "blizzard") {
+              els.weatherBadge.textContent = state.weatherActive ? "暴风雪来袭（霜脉+30%）" : `暴风雪倒计时 ${Math.ceil(state.weatherTimer)}s`;
+              if (state.weatherActive) els.weatherBadge.classList.add("active-blizzard");
+            } else {
+              els.weatherBadge.textContent = state.weatherActive ? "电磁风暴（雷/光加速）" : `风暴倒计时 ${Math.ceil(state.weatherTimer)}s`;
+              if (state.weatherActive) els.weatherBadge.classList.add("active-ionstorm");
+            }
+          }
+        }
+
         els.hudGold.textContent = `${state.gold}`;
         els.hudHp.textContent = `${state.coreHp}/${MAX_CORE_HP}`;
-        els.hudWave.textContent = state.endless ? `${state.wave}/∞` : `${state.wave}/12`;
+        els.hudWave.textContent = state.endless ? `${state.wave}/∞` : `${state.wave}/${state.totalWaves}`;
         els.hudScore.textContent = `${state.score}`;
         if (els.wavePreview) els.wavePreview.textContent = describeWave(state.wave + 1);
 
@@ -2055,18 +2767,20 @@
         }
         if (els.buildHint) {
           if (state.orbitalMode) els.buildHint.textContent = "点击战场任意位置呼叫轨道轰炸";
-          else if (state.selectedBuild) els.buildHint.textContent = `已选 ${TOWER_DEFS[state.selectedBuild].name} · 点击标记空地建造`;
-          else els.buildHint.textContent = "点击空地建造，点击炮塔检视";
+          else if (state.selectedBuild) els.buildHint.textContent = `已选 ${TOWER_DEFS[state.selectedBuild].name} · 金框增幅台伤害+25%/射程+15%`;
+          else els.buildHint.textContent = "点击空地/增幅台建造，点击晶簇标记集火";
         }
         const sel = state.towers.find((t) => t.id === state.selectedTowerId);
         if (sel) {
           const def = TOWER_DEFS[sel.type];
           const st = getTowerStats(sel);
+          const rawLvl = def.levels[sel.level - 1];
           els.inspEmpty.classList.add("hidden");
           els.inspPanel.classList.remove("hidden");
           els.inspDot.style.backgroundColor = def.color;
           els.inspName.textContent = def.name;
           els.inspLevel.textContent = `Lv.${sel.level}`;
+          if (els.inspBoost) els.inspBoost.classList.toggle("hidden", !sel.boosted);
           els.inspKills.textContent = `击杀 ${sel.kills}`;
           els.inspDmg.textContent = `${st.dmg}`;
           els.inspRange.textContent = `${st.range}`;
@@ -2075,7 +2789,7 @@
           els.btnTarget.textContent = `目标: ${TARGET_LABELS[sel.targetMode]}`;
           els.btnSell.textContent = `出售 ${Math.round(sel.invested * SELL_RATIO)}g`;
           if (sel.level >= 3) { els.btnUpgrade.disabled = true; els.btnUpgrade.textContent = "已满级"; }
-          else { els.btnUpgrade.disabled = state.gold < st.upgCost; els.btnUpgrade.textContent = `升级 ${st.upgCost}g`; }
+          else { els.btnUpgrade.disabled = state.gold < rawLvl.upgCost; els.btnUpgrade.textContent = `升级 ${rawLvl.upgCost}g`; }
         } else {
           els.inspEmpty.classList.remove("hidden");
           els.inspPanel.classList.add("hidden");
@@ -2096,12 +2810,25 @@
         const gx = Math.floor(pos.x / TILE);
         const gy = Math.floor(pos.y / TILE);
         if (state.orbitalMode) { triggerOrbitalStrike(pos.x, pos.y); return; }
+
+        const crystal = state.crystals.find((c) => c.gx === gx && c.gy === gy);
+        if (crystal) {
+          state.markedCrystalId = state.markedCrystalId === crystal.id ? null : crystal.id;
+          showToast(state.markedCrystalId === crystal.id ? "已集火能量晶簇（战斗波次中炮塔将优先击破）" : "已取消集火");
+          updateUI();
+          return;
+        }
+
         const existing = state.towers.find((t) => t.gx === gx && t.gy === gy);
         if (existing) { state.selectedTowerId = existing.id; state.selectedBuild = null; updateUI(); return; }
         if (state.selectedBuild) {
           const placed = placeTower(state.selectedBuild, gx, gy);
-          if (!placed && state.grid[gy] && state.grid[gy][gx] !== 0) { state.selectedTowerId = null; updateUI(); }
-        } else { state.selectedTowerId = null; updateUI(); }
+          if (!placed && state.grid[gy] && state.grid[gy][gx] !== 0 && state.grid[gy][gx] !== 3) {
+            state.selectedTowerId = null; updateUI();
+          }
+        } else {
+          state.selectedTowerId = null; updateUI();
+        }
       }
 
       function bindEvents() {
@@ -2120,16 +2847,10 @@
         canvas.addEventListener("pointerleave", () => { state.hoverPos = null; state.hoverTile = null; });
         canvas.addEventListener("touchstart", (e) => {
           sound.unlock();
-          if (e.touches && e.touches[0]) {
-            e.preventDefault();
-            updateHover(e.touches[0].clientX, e.touches[0].clientY);
-          }
+          if (e.touches && e.touches[0]) { e.preventDefault(); updateHover(e.touches[0].clientX, e.touches[0].clientY); }
         }, { passive: false });
         canvas.addEventListener("touchmove", (e) => {
-          if (e.touches && e.touches[0]) {
-            e.preventDefault();
-            updateHover(e.touches[0].clientX, e.touches[0].clientY);
-          }
+          if (e.touches && e.touches[0]) { e.preventDefault(); updateHover(e.touches[0].clientX, e.touches[0].clientY); }
         }, { passive: false });
         canvas.addEventListener("touchend", (e) => {
           if (e.changedTouches && e.changedTouches[0]) {
@@ -2156,7 +2877,10 @@
             updateUI();
           });
         }
-        els.mapSelect.addEventListener("change", () => { sound.unlock(); resetGame(els.mapSelect.value); showToast(`已切换至 ${MAPS[state.mapId].name}`); });
+        if (els.mapSelect) els.mapSelect.addEventListener("change", () => { sound.unlock(); resetGame(els.mapSelect.value); });
+        if (els.btnStageModal) els.btnStageModal.addEventListener("click", () => { sound.unlock(); openStageModal(); });
+        if (els.btnCloseStageModal) els.btnCloseStageModal.addEventListener("click", closeStageModal);
+        if (els.stageModal) els.stageModal.addEventListener("click", (e) => { if (e.target === els.stageModal) closeStageModal(); });
         els.btnStartWave.addEventListener("click", () => { sound.unlock(); startNextWave(true); });
         els.btnOrbital.addEventListener("click", () => {
           sound.unlock();
@@ -2170,9 +2894,17 @@
         els.btnSound.addEventListener("click", () => { sound.muted = !sound.muted; if (!sound.muted) sound.unlock(); updateUI(); });
         els.btnReset.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
         els.btnOverlayRestart.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
+        if (els.btnNextStage) {
+          els.btnNextStage.addEventListener("click", () => {
+            sound.unlock();
+            const nextIdx = Math.min(STAGES.length - 1, state.stageIndex + 1);
+            resetGame(STAGES[nextIdx].id);
+            showToast(`第 ${STAGES[nextIdx].code} 关：${STAGES[nextIdx].name}`);
+          });
+        }
         els.btnEndless.addEventListener("click", () => {
           sound.unlock(); state.endless = true; els.endOverlay.classList.add("hidden");
-          showToast("无尽模式开启：第 13 波起敌军强度飙升！"); updateUI();
+          showToast("无尽模式开启：敌军强度持续飙升！"); updateUI();
         });
         els.btnUpgrade.addEventListener("click", () => { sound.unlock(); upgradeTower(state.selectedTowerId); });
         els.btnTarget.addEventListener("click", () => { sound.unlock(); cycleTargetMode(state.selectedTowerId); });
@@ -2191,7 +2923,11 @@
           } else if (k === " ") { e.preventDefault(); state.paused = !state.paused; updateUI(); }
           else if (k === "u" && state.selectedTowerId) upgradeTower(state.selectedTowerId);
           else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) { e.preventDefault(); sellTower(state.selectedTowerId); }
-          else if (k === "escape") { state.selectedBuild = null; state.selectedTowerId = null; state.orbitalMode = false; updateUI(); }
+          else if (k === "escape") {
+            closeStageModal();
+            state.selectedBuild = null; state.selectedTowerId = null; state.orbitalMode = false;
+            updateUI();
+          }
         });
 
         window.addEventListener("themechange", () => { syncThemePalette(); render(); });
@@ -2212,15 +2948,16 @@
       }
 
       window.BastionGame = {
-        state, MAPS, TOWER_DEFS, ENEMY_DEFS,
-        buildMapGrid, loadMap, resetGame, startNextWave,
-        canPlaceTower, placeTower, upgradeTower, cycleTargetMode, sellTower,
-        spawnEnemy, triggerOrbitalStrike, stepSimulation, render, syncThemePalette
+        state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, saveData,
+        buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
+        canPlaceTower, placeTower, getTowerStats, upgradeTower, cycleTargetMode, sellTower,
+        spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike,
+        stepSimulation, render, renderMiniMap, syncThemePalette, openStageModal, closeStageModal
       };
 
-      syncThemePalette();
+      loadSave();
       resizeCanvas();
-      loadMap("serpent");
+      loadMap("stage1");
       bindEvents();
       updateUI();
       render();
