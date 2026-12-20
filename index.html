@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>铁壁防线 · Bastion Protocol</title>
-  <meta name="description" content="HTML5 八关战役战术塔防：能量增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
+  <meta name="description" content="HTML5 八关战役战术塔防：渐进式敌方图鉴、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
   <meta property="og:title" content="铁壁防线 · Bastion Protocol" />
-  <meta property="og:description" content="8 大关卡战役塔防：增幅台、晶簇、跃迁门、暴风雪/电磁风暴与护盾/裂殖新敌军，微信点开即玩！" />
+  <meta property="og:description" content="8 大关卡战役塔防 + 遭遇解锁敌方图鉴：微信点开即玩！" />
   <style>
     :root {
       --bg: #14181e;
@@ -479,6 +479,34 @@
       .tower-strip { display: flex; overflow-x: auto; padding-bottom: 4px; }
       .tower-card { flex: 0 0 132px; }
     }
+    .codex-trigger { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; border-color: rgba(6, 182, 212, 0.55); }
+    .codex-new-dot { display: inline-block; font-size: 12px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: #f59e0b; color: #111827; line-height: 1.35; }
+    .codex-tabs { padding: 8px 18px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; }
+    .codex-tab { font-family: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
+    .codex-tab.active { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
+    .codex-grid { padding: 14px 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; overflow-y: auto; }
+    .codex-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.5; }
+    .codex-card.locked { opacity: 0.78; }
+    .codex-card.is-new { border-color: #f59e0b; }
+    .codex-card-top { display: flex; align-items: flex-start; gap: 10px; }
+    .codex-portrait { width: 64px; height: 64px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    .codex-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .codex-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; color: var(--fg); }
+    .codex-role { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+    .codex-new-tag { font-size: 12px; font-weight: 700; padding: 0 5px; border-radius: 4px; background: #f59e0b; color: #111827; margin-left: 4px; }
+    .codex-stats-grid { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .codex-stats-grid b { color: var(--fg); }
+    .codex-trait { color: var(--muted); }
+    .codex-trait strong, .codex-counter strong { color: var(--fg); }
+    .codex-counter { color: #10b981; }
+    .codex-note { color: var(--muted); }
+    .codex-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .codex-footer-hint { font-size: 12px; color: var(--muted); }
+    @media (max-width: 720px) {
+      .codex-grid { grid-template-columns: 1fr; padding: 10px 12px; }
+      .codex-tabs { padding: 8px 12px; }
+      .codex-footer { padding: 10px 12px; }
+    }
     @media (max-width: 480px) {
       .app-shell { padding: 8px 10px 14px; gap: 8px; }
       h1 { font-size: 16px; }
@@ -508,6 +536,10 @@
             <span id="stage-btn-label">战役选关 · 第 1 关</span>
             <span class="stars-gold" id="hud-stars">★ 0/24</span>
             <span>▾</span>
+          </button>
+          <button id="btn-codex" type="button" class="btn codex-trigger" title="快捷键 C">
+            <span id="codex-count">图鉴 0/8</span>
+            <span id="codex-new-dot" class="codex-new-dot hidden">新</span>
           </button>
           <span id="weather-badge" class="weather-badge hidden">天气正常</span>
         </div>
@@ -659,15 +691,11 @@
       </section>
 
       <section class="panel legend">
-        <span class="legend-title">敌军与机关</span>
-        <span class="legend-item"><span class="swatch sq" style="background:#f87171"></span>斥候</span>
-        <span class="legend-item"><span class="swatch round" style="background:#d97706"></span>步战</span>
-        <span class="legend-item"><span class="swatch sq" style="background:#dc2626"></span>壁垒(重甲10)</span>
-        <span class="legend-item"><span class="swatch diamond" style="background:#fb923c"></span>猎手</span>
-        <span class="legend-item"><span class="swatch round" style="background:#22c55e"></span>母体(治疗)</span>
-        <span class="legend-item"><span class="swatch shield" style="background:#0284c7"></span>护盾先锋(电/光2.2×)</span>
-        <span class="legend-item"><span class="swatch round" style="background:#ca8a04"></span>裂殖母虫(亡裂×2)</span>
-        <span class="legend-item"><span class="swatch boss" style="background:#991b1b"></span>泰坦Boss</span>
+        <span class="legend-title">战场图例</span>
+        <span class="legend-item">金框=增幅台(+25%攻/+15%距)</span>
+        <span class="legend-item">晶簇=点击集火夺金(仅战中攻击)</span>
+        <span class="legend-item">旋涡=量子跃迁门</span>
+        <span class="legend-item">点击顶部「图鉴 (C)」查看已遭遇敌方详细数据</span>
       </section>
     </main>
   </div>
@@ -683,6 +711,29 @@
         <button id="btn-close-stage-modal" type="button" class="btn">关闭</button>
       </div>
       <div id="stage-grid" class="stage-grid"></div>
+    </div>
+  </div>
+
+  <!-- Tactical Codex Modal -->
+  <div id="codex-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="codex-modal-title">
+    <div class="stage-modal-card codex-modal-card">
+      <div class="stage-modal-head">
+        <div>
+          <h2 id="codex-modal-title">战术图鉴（快捷键 C）</h2>
+          <div class="stage-modal-meta">敌方情报将在首次遭遇后自动解锁并实时统计歼灭数（打开弹窗自动暂停）</div>
+        </div>
+        <button id="btn-close-codex" type="button" class="btn">关闭</button>
+      </div>
+      <div class="codex-tabs">
+        <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/8)</button>
+        <button id="codex-tab-terrain" type="button" class="codex-tab">地形与机关</button>
+        <button id="codex-tab-towers" type="button" class="codex-tab">我方武装</button>
+      </div>
+      <div id="codex-content" class="codex-grid"></div>
+      <div class="codex-footer">
+        <span class="codex-footer-hint">存档保存在当前浏览器本地</span>
+        <button id="btn-reset-save" type="button" class="btn btn-sell">重置图鉴与星级存档</button>
+      </div>
     </div>
   </div>
 
@@ -878,18 +929,18 @@
       };
 
       const ENEMY_DEFS = {
-        scout:    { id: "scout",    name: "斥候无人机", hp: 52,   shield: 0,   speed: 105, armor: 0,  reward: 10,  coreDmg: 1, radius: 11, color: "#f87171" },
-        walker:   { id: "walker",   name: "步战甲虫",   hp: 105,  shield: 0,   speed: 72,  armor: 2,  reward: 14,  coreDmg: 1, radius: 13, color: "#d97706" },
-        bastion:  { id: "bastion",  name: "重甲壁垒",   hp: 240,  shield: 0,   speed: 48,  armor: 10, reward: 24,  coreDmg: 2, radius: 16, color: "#dc2626" },
-        sprinter: { id: "sprinter", name: "迅捷猎手",   hp: 85,   shield: 0,   speed: 135, armor: 0,  reward: 16,  coreDmg: 1, radius: 11, color: "#fb923c" },
-        mender:   { id: "mender",   name: "纳米母体",   hp: 175,  shield: 0,   speed: 62,  armor: 4,  reward: 26,  coreDmg: 2, radius: 15, color: "#22c55e" },
-        shielder: { id: "shielder", name: "护盾先锋",   hp: 165,  shield: 110, speed: 64,  armor: 5,  reward: 24,  coreDmg: 2, radius: 14, color: "#0284c7" },
-        splitter: { id: "splitter", name: "裂殖母虫",   hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04" },
-        titan:    { id: "titan",    name: "泰坦领主",   hp: 1350, shield: 0,   speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b" }
+        scout:    { id: "scout",    name: "斥候无人机", role: "轻型高速侦察", hp: 52,   shield: 0,   speed: 105, armor: 0,  reward: 10,  coreDmg: 1, radius: 11, color: "#f87171", trait: "无护甲、移速较快，常成群涌出试探防线。", counter: "哨戒机炮点射或霜脉减速配合迫击炮溅射轻松清理。" },
+        walker:   { id: "walker",   name: "步战甲虫",   role: "标准轻甲步兵", hp: 105,  shield: 0,   speed: 72,  armor: 2,  reward: 14,  coreDmg: 1, radius: 13, color: "#d97706", trait: "拥有 2 点轻型护甲，属性均衡的常规主力。", counter: "任何炮塔都能稳定克制，建议搭配机炮与霜脉形成交叉火力。" },
+        bastion:  { id: "bastion",  name: "重甲壁垒",   role: "重装防弹坦克", hp: 240,  shield: 0,   speed: 48,  armor: 10, reward: 24,  coreDmg: 2, radius: 16, color: "#dc2626", trait: "高达 10 点厚重护甲，大幅减免普通低伤子弹。", counter: "迫击炮（无视50%护甲）、电弧磁暴塔/电磁炮（无视护甲）或 Lv.3 机炮削甲。" },
+        sprinter: { id: "sprinter", name: "迅捷猎手",   role: "极速突袭单位", hp: 85,   shield: 0,   speed: 135, armor: 0,  reward: 16,  coreDmg: 1, radius: 11, color: "#fb923c", trait: "全军最快移速（135），容易撕开火力薄弱拐角。", counter: "在转角部署霜脉发生器减速，再配合机炮与连锁电弧截杀。" },
+        mender:   { id: "mender",   name: "纳米母体",   role: "战地维修支援", hp: 175,  shield: 0,   speed: 62,  armor: 4,  reward: 26,  coreDmg: 2, radius: 15, color: "#22c55e", trait: "每 2.2s 释放 90px 绿色脉冲，为周围友军回复 12% 最大生命。", counter: "优先将高伤炮塔瞄准切换为「最强」或用电磁炮穿透击杀母体。" },
+        shielder: { id: "shielder", name: "护盾先锋",   role: "能量护盾卫队", hp: 165,  shield: 110, speed: 64,  armor: 5,  reward: 24,  coreDmg: 2, radius: 14, color: "#0284c7", trait: "附带 110 基础能量护盾（随波次成长），脱战 3s 后以 22/s 速度回盾。", counter: "电弧磁暴塔、苍穹电磁炮与轨道轰炸对护盾造成 2.2× 破盾伤害！" },
+        splitter: { id: "splitter", name: "裂殖母虫",   role: "分裂增殖异虫", hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04", trait: "死亡时原地分裂为 2 只斥候无人机（移速 98 / 114，沿当前路径继续推进）。", counter: "在迫击炮（尤其是 Lv.3 灼烧余烬）与霜脉覆盖区集中歼灭。" },
+        titan:    { id: "titan",    name: "泰坦领主",   role: "巨型攻城首领", hp: 1350, shield: 0,   speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b", trait: "14 点重甲、减速上限 25%、眩晕上限 0.3s，突破防线直接扣除 5 点核心！", counter: "增幅台电磁炮 + Lv.3 霜脉脆化(+15%) + Lv.3 机炮削甲 + 轨道轰炸集火。" }
       };
 
       // --- Save Persistence ---
-      let saveData = { stars: {}, bestScore: {} };
+      let saveData = { stars: {}, bestScore: {}, seenEnemies: {}, enemyKills: {} };
       function loadSave() {
         try {
           if (typeof localStorage !== "undefined") {
@@ -899,6 +950,8 @@
               if (parsed && typeof parsed === "object") {
                 saveData.stars = parsed.stars || {};
                 saveData.bestScore = parsed.bestScore || {};
+                saveData.seenEnemies = parsed.seenEnemies || {};
+                saveData.enemyKills = parsed.enemyKills || {};
               }
             }
           }
@@ -913,6 +966,9 @@
       }
       function getTotalStars() {
         return STAGES.reduce((sum, s) => sum + (saveData.stars[s.id] || 0), 0);
+      }
+      function getUnlockedCount() {
+        return Object.keys(ENEMY_DEFS).filter((id) => !!saveData.seenEnemies[id]).length;
       }
 
       // --- Theme Palette Sync ---
@@ -1028,6 +1084,7 @@
             case "kill":     if (this.canPlay("kill", 60))     this.tone(260, 140, 0.08, "triangle", 0.035); break;
             case "core":     if (this.canPlay("core", 140))    this.tone(160, 72, 0.26, "sawtooth", 0.09); break;
             case "wave":     if (this.canPlay("wave", 250))    { this.tone(262, 330, 0.18, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(392, 523, 0.22, "triangle", 0.06), 140); } break;
+            case "discover": if (this.canPlay("discover", 300)) { this.tone(587, 880, 0.12, "sine", 0.055); setTimeout(() => this.ctx && !this.muted && this.tone(880, 1174, 0.15, "triangle", 0.045), 85); } break;
             case "orbital":  if (this.canPlay("orbital", 250)) { this.tone(120, 36, 0.55, "sawtooth", 0.11); this.noise(0.48, 360, 0.12); } break;
           }
         }
@@ -1080,6 +1137,9 @@
         particles: [],
         floatTexts: [],
         hoverTile: null,
+        newlyUnlocked: new Set(),
+        codexTab: "enemies",
+        resetConfirm: false,
         hoverPos: null,
         time: 0,
         shakeTime: 0,
@@ -1244,7 +1304,10 @@
         state.floatTexts = [];
         state.shakeTime = 0;
         state.shakeMag = 0;
+        modalPauseBackup = null;
         if (els.endOverlay) els.endOverlay.classList.add("hidden");
+        if (els.stageModal) els.stageModal.classList.add("hidden");
+        if (els.codexModal) els.codexModal.classList.add("hidden");
         updateUI();
         render();
       }
@@ -1428,6 +1491,15 @@
           dead: false
         };
         state.enemies.push(enemy);
+        if (!saveData.seenEnemies[typeId]) {
+          saveData.seenEnemies[typeId] = true;
+          if (state.newlyUnlocked) state.newlyUnlocked.add(typeId);
+          persistSave();
+          sound.play("discover");
+          showToast(`图鉴已收录新敌军：${def.name}`);
+          updateUI();
+          if (els.codexModal && !els.codexModal.classList.contains("hidden")) renderCodexModal();
+        }
         return enemy;
       }
 
@@ -1454,6 +1526,8 @@
           enemy.dead = true;
           state.gold += enemy.reward;
           state.kills += 1;
+          saveData.enemyKills[enemy.type] = (saveData.enemyKills[enemy.type] || 0) + 1;
+          persistSave();
           state.score += enemy.reward * (enemy.type === "titan" ? 10 : 4);
           if (sourceTower) sourceTower.kills += 1;
           sound.play("kill");
@@ -2588,6 +2662,16 @@
         stageGrid: document.getElementById("stage-grid"),
         modalTotalStars: document.getElementById("modal-total-stars"),
         btnCloseStageModal: document.getElementById("btn-close-stage-modal"),
+        btnCodex: document.getElementById("btn-codex"),
+        codexCount: document.getElementById("codex-count"),
+        codexNewDot: document.getElementById("codex-new-dot"),
+        codexModal: document.getElementById("codex-modal"),
+        codexTabEnemies: document.getElementById("codex-tab-enemies"),
+        codexTabTerrain: document.getElementById("codex-tab-terrain"),
+        codexTabTowers: document.getElementById("codex-tab-towers"),
+        codexContent: document.getElementById("codex-content"),
+        btnCloseCodex: document.getElementById("btn-close-codex"),
+        btnResetSave: document.getElementById("btn-reset-save"),
         hudGold: document.getElementById("hud-gold"),
         hudHp: document.getElementById("hud-hp"),
         hudWave: document.getElementById("hud-wave"),
@@ -2675,17 +2759,208 @@
         }
       }
 
+      let modalPauseBackup = null;
+      function enterModalPause() {
+        if (modalPauseBackup === null) {
+          modalPauseBackup = state.paused;
+          state.paused = true;
+        }
+      }
+      function exitModalPauseIfClear() {
+        const stageOpen = els.stageModal && !els.stageModal.classList.contains("hidden");
+        const codexOpen = els.codexModal && !els.codexModal.classList.contains("hidden");
+        if (!stageOpen && !codexOpen && modalPauseBackup !== null) {
+          state.paused = modalPauseBackup;
+          modalPauseBackup = null;
+        }
+      }
+
       function openStageModal() {
+        enterModalPause();
         buildStageModalCards();
         if (els.stageModal) els.stageModal.classList.remove("hidden");
+        updateUI();
       }
       function closeStageModal() {
         if (els.stageModal) els.stageModal.classList.add("hidden");
+        exitModalPauseIfClear();
+        updateUI();
+      }
+
+      function renderEnemyPortrait(pCanvas, typeId, unlocked) {
+        if (!pCanvas || !pCanvas.getContext) return;
+        const pctx = pCanvas.getContext("2d");
+        const def = ENEMY_DEFS[typeId];
+        if (!def) return;
+        const W = 64, H = 64;
+        pctx.clearRect(0, 0, W, H);
+        pctx.fillStyle = palette.isLight ? "#e5e7eb" : "#151c24";
+        pctx.fillRect(0, 0, W, H);
+        pctx.save();
+        pctx.translate(W / 2, H / 2);
+        const r = Math.min(20, def.radius * 1.15);
+        if (unlocked && def.shield > 0) {
+          pctx.strokeStyle = "rgba(56, 189, 248, 0.9)";
+          pctx.fillStyle = "rgba(56, 189, 248, 0.16)";
+          pctx.lineWidth = 2.4;
+          pctx.beginPath(); pctx.arc(0, 0, r + 6, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+        }
+        pctx.fillStyle = unlocked ? def.color : (palette.isLight ? "#9ca3af" : "#334155");
+        pctx.strokeStyle = unlocked ? "#0f172a" : (palette.isLight ? "#6b7280" : "#475569");
+        pctx.lineWidth = 2;
+        if (typeId === "scout") {
+          pctx.beginPath(); pctx.moveTo(r + 2, 0); pctx.lineTo(-r, -r * 0.85); pctx.lineTo(-r * 0.55, 0); pctx.lineTo(-r, r * 0.85); pctx.closePath(); pctx.fill(); pctx.stroke();
+        } else if (typeId === "walker") {
+          pctx.beginPath(); pctx.arc(0, 0, r, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+          if (unlocked) { pctx.fillStyle = "#fef3c7"; pctx.beginPath(); pctx.arc(0, 0, 5.5, 0, Math.PI * 2); pctx.fill(); }
+        } else if (typeId === "bastion") {
+          pctx.fillRect(-r, -r * 0.82, r * 2, r * 1.64); pctx.strokeRect(-r, -r * 0.82, r * 2, r * 1.64);
+          if (unlocked) { pctx.fillStyle = "#64748b"; pctx.fillRect(-6, -r * 0.65, 12, r * 1.3); }
+        } else if (typeId === "sprinter") {
+          pctx.beginPath(); pctx.moveTo(r + 4, 0); pctx.lineTo(0, -r * 0.82); pctx.lineTo(-r, 0); pctx.lineTo(0, r * 0.82); pctx.closePath(); pctx.fill(); pctx.stroke();
+        } else if (typeId === "mender") {
+          pctx.beginPath(); pctx.arc(0, 0, r, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+          if (unlocked) { pctx.fillStyle = "#ecfdf5"; pctx.fillRect(-3, -8, 6, 16); pctx.fillRect(-8, -3, 16, 6); }
+        } else if (typeId === "shielder") {
+          pctx.beginPath();
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3;
+            const px = Math.cos(a) * r, py = Math.sin(a) * r;
+            if (i === 0) pctx.moveTo(px, py); else pctx.lineTo(px, py);
+          }
+          pctx.closePath(); pctx.fill(); pctx.stroke();
+          if (unlocked) { pctx.fillStyle = "#e0f2fe"; pctx.beginPath(); pctx.arc(2, 0, 5.5, 0, Math.PI * 2); pctx.fill(); }
+        } else if (typeId === "splitter") {
+          pctx.beginPath(); pctx.arc(0, 0, r, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
+          if (unlocked) { pctx.fillStyle = "#fef08a"; pctx.beginPath(); pctx.arc(-5, -3, 4.5, 0, Math.PI * 2); pctx.arc(5, 3, 4.5, 0, Math.PI * 2); pctx.fill(); }
+        } else if (typeId === "titan") {
+          pctx.fillRect(-r, -r * 0.84, r * 2, r * 1.68);
+          pctx.lineWidth = 2.8; pctx.strokeStyle = unlocked ? "#facc15" : "#475569";
+          pctx.strokeRect(-r, -r * 0.84, r * 2, r * 1.68);
+          if (unlocked) { pctx.fillStyle = "#facc15"; pctx.beginPath(); pctx.arc(4, 0, 6.5, 0, Math.PI * 2); pctx.fill(); }
+        }
+        if (!unlocked) {
+          pctx.fillStyle = palette.isLight ? "#1f2937" : "#f8fafc";
+          pctx.font = "bold 22px ui-sans-serif, system-ui, sans-serif";
+          pctx.textAlign = "center";
+          pctx.textBaseline = "middle";
+          pctx.fillText("?", 0, 1);
+        }
+        pctx.restore();
+      }
+
+      function renderCodexModal() {
+        const unlocked = getUnlockedCount();
+        const total = Object.keys(ENEMY_DEFS).length;
+        if (els.codexTabEnemies) {
+          els.codexTabEnemies.textContent = `敌方情报 (${unlocked}/${total})`;
+          els.codexTabEnemies.classList.toggle("active", state.codexTab === "enemies");
+        }
+        if (els.codexTabTerrain) els.codexTabTerrain.classList.toggle("active", state.codexTab === "terrain");
+        if (els.codexTabTowers) els.codexTabTowers.classList.toggle("active", state.codexTab === "towers");
+        if (!els.codexContent || typeof document.createElement !== "function") return;
+        els.codexContent.innerHTML = "";
+        const waveScale = waveHpMultiplier(Math.max(1, state.wave || 1));
+
+        if (state.codexTab === "enemies") {
+          const order = ["scout", "walker", "sprinter", "bastion", "mender", "splitter", "shielder", "titan"];
+          for (const id of order) {
+            const def = ENEMY_DEFS[id];
+            const isSeen = !!saveData.seenEnemies[id];
+            const isNew = state.newlyUnlocked && state.newlyUnlocked.has(id);
+            const card = document.createElement("div");
+            card.className = `codex-card${isSeen ? "" : " locked"}${isNew ? " is-new" : ""}`;
+            const top = document.createElement("div");
+            top.className = "codex-card-top";
+            const port = document.createElement("canvas");
+            port.width = 64; port.height = 64; port.className = "codex-portrait";
+            renderEnemyPortrait(port, id, isSeen);
+            const info = document.createElement("div");
+            info.className = "codex-info";
+            if (!isSeen) {
+              info.innerHTML = `<div class="codex-title"><span>??? · 未知敌方单位</span><span class="codex-role">未解锁</span></div>
+                <div class="codex-stats-grid">
+                  <span>生命 <b>???</b></span><span>护甲 <b>???</b></span>
+                  <span>移速 <b>???</b></span><span>赏金 <b>???</b></span>
+                </div>
+                <div class="codex-note">尚未在战场遭遇 · 首次出现后自动解锁详细数据</div>`;
+            } else {
+              const scaledHp = Math.round(def.hp * waveScale);
+              const scaledShield = def.shield ? Math.round(def.shield * waveScale) : 0;
+              const kills = saveData.enemyKills[id] || 0;
+              info.innerHTML = `<div class="codex-title"><span>${def.name}${isNew ? ' <span class="codex-new-tag">新收录</span>' : ""}</span><span class="codex-role">${def.role}</span></div>
+                <div class="codex-stats-grid">
+                  <span>生命 <b>${def.hp}</b> (当前 ${scaledHp})</span>
+                  ${def.shield ? `<span>护盾 <b>${def.shield}</b> (当前 ${scaledShield})</span>` : `<span>威胁 <b>-${def.coreDmg}</b> 核心</span>`}
+                  <span>护甲 <b>${def.armor}</b></span>
+                  <span>移速 <b>${def.speed}</b></span>
+                  <span>赏金 <b>+${def.reward}g</b></span>
+                  <span>已歼灭 <b>${kills}</b></span>
+                </div>
+                <div class="codex-trait"><strong>特性：</strong>${def.trait}</div>
+                <div class="codex-counter"><strong>克制：</strong>${def.counter}</div>`;
+            }
+            top.appendChild(port);
+            top.appendChild(info);
+            card.appendChild(top);
+            els.codexContent.appendChild(card);
+          }
+        } else if (state.codexTab === "terrain") {
+          const items = [
+            { title: "战术增幅台（金框地面）", badge: "炮塔增益", desc: "部署在金框增幅台上的任何炮塔获得 伤害 +25% 与 射程 +15% 的永久增益，升级后同样享受加成。" },
+            { title: "可集火能量晶簇（绿 / 金）", badge: "战中采集", desc: `生命值 = 170 + 关卡序号×35，击碎掉落 +55 + 关卡序号×4 金币。点击晶簇可标记集火（仅在战斗波次中攻击）；金色晶簇碎裂后会显露一座隐藏增幅台。` },
+            { title: "量子跃迁门（A/B 旋涡）", badge: "跨区传送", desc: "出现在第 6、8 关。敌军抵达入口门后会瞬间跃迁至出口门并继续沿出口路径推进，合理在进出口两侧布防可避免火力盲区。" },
+            { title: "极寒暴风雪（第 5 关天气）", badge: "14s / 3.8s", desc: "每 14 秒触发一次，持续 3.8 秒。期间霜脉发生器获得 伤害+30% / 射程+25% / 冷却-18%，其余炮塔冷却延长 +15%。" },
+            { title: "电磁风暴（第 7、8 关天气）", badge: "12s / 4.0s", desc: "每 12 秒触发一次，持续 4.0 秒。期间电弧磁暴塔与苍穹电磁炮冷却缩短 -24%，但敌军移动速度提升 +10%。" }
+          ];
+          for (const it of items) {
+            const card = document.createElement("div");
+            card.className = "codex-card";
+            card.innerHTML = `<div class="codex-title"><span>${it.title}</span><span class="codex-role">${it.badge}</span></div><div class="codex-trait">${it.desc}</div>`;
+            els.codexContent.appendChild(card);
+          }
+        } else {
+          for (const t of Object.values(TOWER_DEFS)) {
+            const l1 = t.levels[0], l2 = t.levels[1], l3 = t.levels[2];
+            const card = document.createElement("div");
+            card.className = "codex-card";
+            card.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:${t.color};margin-right:6px;"></span>${t.name}</span><span class="codex-role">造价 ${t.cost}g</span></div>
+              <div class="codex-stats-grid">
+                <span>Lv.1: <b>${l1.dmg}</b>伤 / ${l1.range}距 / ${l1.rate.toFixed(2)}s</span>
+                <span>Lv.2(+${l1.upgCost}g): <b>${l2.dmg}</b>伤 / ${l2.range}距 / ${l2.rate.toFixed(2)}s</span>
+                <span>Lv.3(+${l2.upgCost}g): <b>${l3.dmg}</b>伤 / ${l3.range}距 / ${l3.rate.toFixed(2)}s</span>
+              </div>
+              <div class="codex-trait"><strong>专精：</strong>${t.perk}</div>`;
+            els.codexContent.appendChild(card);
+          }
+          const orb = document.createElement("div");
+          orb.className = "codex-card";
+          orb.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#dc2626;margin-right:6px;"></span>轨道轰炸（快捷键 Q）</span><span class="codex-role">冷却 22s</span></div>
+            <div class="codex-trait">免费指挥官技能，半径 95px，0.5s 激光信标预警后造成 <strong>180 + 波次×28</strong> 点真实伤害并眩晕目标（泰坦领主上限 0.3s）。</div>`;
+          els.codexContent.appendChild(orb);
+        }
+      }
+
+      function switchCodexTab(tabId) {
+        state.codexTab = tabId;
+        renderCodexModal();
+      }
+      function openCodexModal() {
+        enterModalPause();
+        renderCodexModal();
+        if (els.codexModal) els.codexModal.classList.remove("hidden");
+        state.newlyUnlocked = new Set();
+        updateUI();
+      }
+      function closeCodexModal() {
+        if (els.codexModal) els.codexModal.classList.add("hidden");
+        exitModalPauseIfClear();
+        updateUI();
       }
 
       function describeWave(waveNum) {
         const recipe = getWaveRecipe(waveNum);
-        return `下一波：${recipe.map((g) => `${ENEMY_DEFS[g.type].name}×${g.count}`).join("、")}`;
+        return `下一波：${recipe.map((g) => `${saveData.seenEnemies[g.type] ? ENEMY_DEFS[g.type].name : "未知敌军"}×${g.count}`).join("、")}`;
       }
 
       function showEndOverlay(isVictory, earnedStars = 0) {
@@ -2713,6 +2988,8 @@
         const stage = MAPS[state.mapId] || STAGES[0];
         if (els.stageBtnLabel) els.stageBtnLabel.textContent = `选关 · 第 ${stage.code} 关 ${stage.name}`;
         if (els.hudStars) els.hudStars.textContent = `★ ${getTotalStars()}/${STAGES.length * 3}`;
+        if (els.codexCount) els.codexCount.textContent = `图鉴 ${getUnlockedCount()}/${Object.keys(ENEMY_DEFS).length}`;
+        if (els.codexNewDot) els.codexNewDot.classList.toggle("hidden", !(state.newlyUnlocked && state.newlyUnlocked.size > 0));
         if (els.weatherBadge) {
           if (state.weatherType === "none") {
             els.weatherBadge.classList.add("hidden");
@@ -2881,6 +3158,39 @@
         if (els.btnStageModal) els.btnStageModal.addEventListener("click", () => { sound.unlock(); openStageModal(); });
         if (els.btnCloseStageModal) els.btnCloseStageModal.addEventListener("click", closeStageModal);
         if (els.stageModal) els.stageModal.addEventListener("click", (e) => { if (e.target === els.stageModal) closeStageModal(); });
+        if (els.btnCodex) els.btnCodex.addEventListener("click", () => { sound.unlock(); openCodexModal(); });
+        if (els.btnCloseCodex) els.btnCloseCodex.addEventListener("click", closeCodexModal);
+        if (els.codexModal) els.codexModal.addEventListener("click", (e) => { if (e.target === els.codexModal) closeCodexModal(); });
+        if (els.codexTabEnemies) els.codexTabEnemies.addEventListener("click", () => { sound.unlock(); switchCodexTab("enemies"); });
+        if (els.codexTabTerrain) els.codexTabTerrain.addEventListener("click", () => { sound.unlock(); switchCodexTab("terrain"); });
+        if (els.codexTabTowers) els.codexTabTowers.addEventListener("click", () => { sound.unlock(); switchCodexTab("towers"); });
+        if (els.btnResetSave) {
+          els.btnResetSave.addEventListener("click", () => {
+            sound.unlock();
+            if (!state.resetConfirm) {
+              state.resetConfirm = true;
+              els.btnResetSave.textContent = "再次点击确认清空";
+              clearTimeout(state._resetConfirmTimer);
+              state._resetConfirmTimer = setTimeout(() => {
+                state.resetConfirm = false;
+                if (els.btnResetSave) els.btnResetSave.textContent = "重置图鉴与星级存档";
+              }, 3000);
+              return;
+            }
+            clearTimeout(state._resetConfirmTimer);
+            state.resetConfirm = false;
+            saveData.stars = {};
+            saveData.bestScore = {};
+            saveData.seenEnemies = {};
+            saveData.enemyKills = {};
+            state.newlyUnlocked = new Set();
+            persistSave();
+            els.btnResetSave.textContent = "重置图鉴与星级存档";
+            renderCodexModal();
+            updateUI();
+            showToast("图鉴与星级存档已清空");
+          });
+        }
         els.btnStartWave.addEventListener("click", () => { sound.unlock(); startNextWave(true); });
         els.btnOrbital.addEventListener("click", () => {
           sound.unlock();
@@ -2920,17 +3230,21 @@
           else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
           else if (k === "q") {
             if (state.orbitalCd <= 0 && !state.gameOver) { state.orbitalMode = !state.orbitalMode; if (state.orbitalMode) state.selectedBuild = null; updateUI(); }
+          } else if (k === "c") {
+            if (els.codexModal && !els.codexModal.classList.contains("hidden")) closeCodexModal();
+            else openCodexModal();
           } else if (k === " ") { e.preventDefault(); state.paused = !state.paused; updateUI(); }
           else if (k === "u" && state.selectedTowerId) upgradeTower(state.selectedTowerId);
           else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) { e.preventDefault(); sellTower(state.selectedTowerId); }
           else if (k === "escape") {
             closeStageModal();
+            closeCodexModal();
             state.selectedBuild = null; state.selectedTowerId = null; state.orbitalMode = false;
             updateUI();
           }
         });
 
-        window.addEventListener("themechange", () => { syncThemePalette(); render(); });
+        window.addEventListener("themechange", () => { syncThemePalette(); render(); if (els.codexModal && !els.codexModal.classList.contains("hidden")) renderCodexModal(); });
         window.addEventListener("resize", () => { resizeCanvas(); render(); });
       }
 
@@ -2952,7 +3266,9 @@
         buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
         canPlaceTower, placeTower, getTowerStats, upgradeTower, cycleTargetMode, sellTower,
         spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike,
-        stepSimulation, render, renderMiniMap, syncThemePalette, openStageModal, closeStageModal
+        stepSimulation, render, renderMiniMap, renderEnemyPortrait, syncThemePalette,
+        openStageModal, closeStageModal, openCodexModal, closeCodexModal,
+        switchCodexTab, renderCodexModal, getUnlockedCount
       };
 
       loadSave();
