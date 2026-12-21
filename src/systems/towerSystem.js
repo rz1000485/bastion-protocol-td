@@ -1,0 +1,283 @@
+import { COLS, ROWS, TILE, SELL_RATIO, TARGET_MODES } from "../config/constants.js";
+import { TOWER_DEFS } from "../data/towers.js";
+import { distSq } from "../core/math.js";
+import { state } from "../core/state.js";
+import { addShake, addFloatText, addParticles } from "../core/effects.js";
+import { uiHooks } from "../core/hooks.js";
+import { sound } from "../audio/SoundEngine.js";
+import { damageEnemy } from "./enemySystem.js";
+import { damageCrystal } from "./crystalSystem.js";
+
+export function canPlaceTower(gx, gy) {
+  if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
+  const cell = state.grid[gy][gx];
+  if (cell !== 0 && cell !== 3) return false;
+  return !state.towers.some((t) => t.gx === gx && t.gy === gy);
+}
+
+export function placeTower(typeId, gx, gy) {
+  const def = TOWER_DEFS[typeId];
+  if (!def || !canPlaceTower(gx, gy)) return null;
+  if (state.gold < def.cost) {
+    uiHooks.onToast("金币不足");
+    return null;
+  }
+  state.gold -= def.cost;
+  const boosted = state.grid[gy][gx] === 3;
+  const tower = {
+    id: state.nextId++,
+    type: typeId,
+    gx, gy,
+    x: gx * TILE + TILE / 2,
+    y: gy * TILE + TILE / 2,
+    level: 1,
+    invested: def.cost,
+    boosted,
+    targetMode: "first",
+    angle: 0,
+    cooldown: 0,
+    recoil: 0,
+    kills: 0
+  };
+  state.towers.push(tower);
+  state.selectedTowerId = tower.id;
+  sound.play("build");
+  addParticles(tower.x, tower.y, boosted ? "#f59e0b" : def.color, 12, 85, 3);
+  if (boosted) addFloatText(tower.x, tower.y - 18, "增幅强化!", "#fbbf24");
+  uiHooks.onUiUpdate();
+  return tower;
+}
+
+export function getTowerStats(tower) {
+  const base = TOWER_DEFS[tower.type].levels[tower.level - 1];
+  let dmg = base.dmg;
+  let range = base.range;
+  let rate = base.rate;
+  if (tower.boosted) {
+    dmg = Math.round(dmg * 1.25);
+    range = Math.round(range * 1.15);
+  }
+  if (state.weatherActive) {
+    if (state.weatherType === "blizzard") {
+      if (tower.type === "cryo") {
+        dmg = Math.round(dmg * 1.30);
+        range = Math.round(range * 1.25);
+        rate = +(rate * 0.82).toFixed(3);
+      } else {
+        rate = +(rate * 1.15).toFixed(3);
+      }
+    } else if (state.weatherType === "ionstorm") {
+      if (tower.type === "tesla" || tower.type === "railgun") {
+        rate = +(rate * 0.76).toFixed(3);
+      }
+    }
+  }
+  return { ...base, dmg, range, rate };
+}
+
+export function upgradeTower(towerId) {
+  const tower = state.towers.find((t) => t.id === towerId);
+  if (!tower || tower.level >= 3) return false;
+  const cur = TOWER_DEFS[tower.type].levels[tower.level - 1];
+  if (state.gold < cur.upgCost) {
+    uiHooks.onToast("金币不足，无法升级");
+    return false;
+  }
+  state.gold -= cur.upgCost;
+  tower.invested += cur.upgCost;
+  tower.level += 1;
+  sound.play("upgrade");
+  addParticles(tower.x, tower.y, TOWER_DEFS[tower.type].color, 16, 110, 3.5);
+  addFloatText(tower.x, tower.y - 20, `Lv.${tower.level}`, "#34d399");
+  uiHooks.onUiUpdate();
+  return true;
+}
+
+export function cycleTargetMode(towerId) {
+  const tower = state.towers.find((t) => t.id === towerId);
+  if (!tower) return null;
+  tower.targetMode = TARGET_MODES[(TARGET_MODES.indexOf(tower.targetMode) + 1) % TARGET_MODES.length];
+  uiHooks.onUiUpdate();
+  return tower.targetMode;
+}
+
+export function sellTower(towerId) {
+  const idx = state.towers.findIndex((t) => t.id === towerId);
+  if (idx === -1) return 0;
+  const tower = state.towers[idx];
+  const refund = Math.round(tower.invested * SELL_RATIO);
+  state.gold += refund;
+  state.towers.splice(idx, 1);
+  if (state.selectedTowerId === towerId) state.selectedTowerId = null;
+  sound.play("sell");
+  addParticles(tower.x, tower.y, "#eab308", 10, 75, 2.8);
+  addFloatText(tower.x, tower.y - 12, `+${refund}g`, "#facc15");
+  uiHooks.onUiUpdate();
+  return refund;
+}
+
+export function pickTarget(tower, range) {
+  const rSq = range * range;
+  // 1. Marked crystal priority ONLY during active combat
+  if (state.waveActive && state.markedCrystalId !== null) {
+    const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
+    if (mc && distSq(tower.x, tower.y, mc.x, mc.y) <= rSq) {
+      return { isCrystal: true, crystal: mc, x: mc.x, y: mc.y };
+    }
+  }
+  // 2. Enemy target selection
+  let best = null;
+  let bestScore = -Infinity;
+  for (const e of state.enemies) {
+    if (e.dead) continue;
+    const dSq = distSq(tower.x, tower.y, e.x, e.y);
+    if (dSq > rSq) continue;
+    let score = 0;
+    switch (tower.targetMode) {
+      case "first":  score = e.progress; break;
+      case "strong": score = (e.hp + e.shield) * 1000 + e.progress; break;
+      case "weak":   score = -(e.hp + e.shield) * 1000 + e.progress; break;
+      case "close":  score = -dSq; break;
+    }
+    if (score > bestScore) { bestScore = score; best = e; }
+  }
+  if (best) return best;
+  // 3. Auto-target closest crystal if idle during active wave (non-cryo)
+  if (state.waveActive && tower.type !== "cryo" && state.crystals.length > 0) {
+    let bestC = null;
+    let bestDSq = rSq;
+    for (const c of state.crystals) {
+      if (c.hp <= 0) continue;
+      const d2 = distSq(tower.x, tower.y, c.x, c.y);
+      if (d2 <= bestDSq) { bestDSq = d2; bestC = c; }
+    }
+    if (bestC) return { isCrystal: true, crystal: bestC, x: bestC.x, y: bestC.y };
+  }
+  return null;
+}
+
+export function fireTower(tower, target, stats) {
+  const isCry = !!target.isCrystal;
+  const tx = target.x;
+  const ty = target.y;
+  tower.angle = Math.atan2(ty - tower.y, tx - tower.x);
+  tower.recoil = 1.0;
+
+  if (tower.type === "vulcan") {
+    sound.play("vulcan");
+    const mx = tower.x + Math.cos(tower.angle) * 20;
+    const my = tower.y + Math.sin(tower.angle) * 20;
+    state.projectiles.push({
+      kind: "bullet", x: mx, y: my,
+      targetId: isCry ? null : target.id,
+      crystalId: isCry ? target.crystal.id : null,
+      tx, ty, speed: 560, dmg: stats.dmg, armorIgnore: 0,
+      shred: stats.shred || 0, shredDur: stats.shredDur || 0,
+      color: "#fbbf24", towerId: tower.id
+    });
+    addParticles(mx, my, "#fde68a", 3, 75, 2);
+  } else if (tower.type === "cryo") {
+    sound.play("cryo");
+    state.pulses.push({ x: tower.x, y: tower.y, radius: 14, maxRadius: stats.range, color: "#06b6d4", life: 0.36, maxLife: 0.36 });
+    const rSq = stats.range * stats.range;
+    for (const e of state.enemies) {
+      if (e.dead || distSq(tower.x, tower.y, e.x, e.y) > rSq) continue;
+      const capSlow = e.type === "titan" ? Math.min(0.25, stats.slow) : stats.slow;
+      if (capSlow >= e.slowPct || e.slowTimer <= 0.1) e.slowPct = capSlow;
+      e.slowTimer = Math.max(e.slowTimer, stats.slowDur);
+      if (stats.brittle) e.brittleTimer = Math.max(e.brittleTimer, stats.slowDur);
+      damageEnemy(e, stats.dmg, 0.25, tower);
+    }
+    if (state.waveActive && state.markedCrystalId !== null) {
+      const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
+      if (mc && distSq(tower.x, tower.y, mc.x, mc.y) <= rSq) damageCrystal(mc, stats.dmg, tower);
+    }
+  } else if (tower.type === "mortar") {
+    sound.play("mortar");
+    const mx = tower.x + Math.cos(tower.angle) * 16;
+    const my = tower.y + Math.sin(tower.angle) * 16;
+    const flight = Math.max(0.32, Math.min(0.75, Math.hypot(tx - mx, ty - my) / 330));
+    state.projectiles.push({
+      kind: "shell", sx: mx, sy: my, x: mx, y: my, tx, ty,
+      t: 0, dur: flight, dmg: stats.dmg, splash: stats.splash,
+      armorIgnore: stats.armorIgnore, burn: !!stats.burn, towerId: tower.id
+    });
+  } else if (tower.type === "tesla") {
+    sound.play("tesla");
+    const chainPts = [{ x: tower.x, y: tower.y - 6 }, { x: tx, y: ty }];
+    if (isCry) {
+      damageCrystal(target.crystal, stats.dmg, tower);
+    } else {
+      const hitSet = new Set([target.id]);
+      let curDmg = stats.dmg;
+      if (stats.stun) {
+        target.stunTimer = Math.max(target.stunTimer, target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
+      }
+      damageEnemy(target, curDmg, 1.0, tower);
+      let last = target;
+      const jumpSq = 110 * 110;
+      for (let c = 1; c < stats.chains; c++) {
+        curDmg *= 0.8;
+        let nextE = null;
+        let bestDSq = jumpSq;
+        for (const e of state.enemies) {
+          if (e.dead || hitSet.has(e.id)) continue;
+          const d2 = distSq(last.x, last.y, e.x, e.y);
+          if (d2 <= bestDSq) { bestDSq = d2; nextE = e; }
+        }
+        if (!nextE) break;
+        hitSet.add(nextE.id);
+        chainPts.push({ x: nextE.x, y: nextE.y });
+        damageEnemy(nextE, curDmg, 1.0, tower);
+        last = nextE;
+      }
+    }
+    state.arcs.push({ pts: chainPts, life: 0.22, maxLife: 0.22 });
+    addParticles(tx, ty, "#fef08a", 5, 90, 2.2);
+  } else if (tower.type === "railgun") {
+    sound.play("railgun");
+    const ex = tower.x + Math.cos(tower.angle) * stats.range;
+    const ey = tower.y + Math.sin(tower.angle) * stats.range;
+    state.beams.push({ x1: tower.x, y1: tower.y, x2: ex, y2: ey, width: stats.beamW, life: 0.28, maxLife: 0.28 });
+    const dx = Math.cos(tower.angle);
+    const dy = Math.sin(tower.angle);
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      const rx = e.x - tower.x;
+      const ry = e.y - tower.y;
+      const proj = rx * dx + ry * dy;
+      if (proj < -6 || proj > stats.range) continue;
+      if (Math.abs(rx * (-dy) + ry * dx) <= stats.beamW * 0.5 + e.radius) {
+        damageEnemy(e, stats.dmg, 1.0, tower);
+        addParticles(e.x, e.y, "#6ee7b7", 6, 110, 2.5);
+      }
+    }
+    for (let i = state.crystals.length - 1; i >= 0; i--) {
+      const c = state.crystals[i];
+      if (!state.waveActive) break;
+      const rx = c.x - tower.x;
+      const ry = c.y - tower.y;
+      const proj = rx * dx + ry * dy;
+      if (proj < -6 || proj > stats.range) continue;
+      if (Math.abs(rx * (-dy) + ry * dx) <= stats.beamW * 0.5 + 16) {
+        damageCrystal(c, stats.dmg, tower);
+      }
+    }
+    addShake(0.08, 2.5);
+  }
+}
+
+export function stepTowers(dt) {
+  for (const t of state.towers) {
+    if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 6);
+    if (t.cooldown > 0) t.cooldown -= dt;
+    if (t.cooldown <= 0) {
+      const stats = getTowerStats(t);
+      const target = pickTarget(t, stats.range);
+      if (target) {
+        fireTower(t, target, stats);
+        t.cooldown = stats.rate;
+      }
+    }
+  }
+}

@@ -1,0 +1,125 @@
+import { MAX_CORE_HP, SELL_RATIO, TARGET_LABELS } from "../config/constants.js";
+import { STAGES, MAPS } from "../data/stages.js";
+import { TOWER_DEFS } from "../data/towers.js";
+import { ENEMY_DEFS } from "../data/enemies.js";
+import { state } from "../core/state.js";
+import { sound } from "../audio/SoundEngine.js";
+import { getTotalStars, getUnlockedCount } from "../storage/saveManager.js";
+import { describeWave } from "../systems/waveSystem.js";
+import { getTowerStats } from "../systems/towerSystem.js";
+import { els, towerButtons } from "./dom.js";
+
+export function showEndOverlay(isVictory, earnedStars = 0) {
+  if (!els.endOverlay) return;
+  const stage = MAPS[state.mapId] || STAGES[0];
+  const hasNext = isVictory && state.stageIndex < STAGES.length - 1;
+  els.endTitle.textContent = isVictory ? `第 ${stage.code} 关胜利！` : "核心失守";
+  if (els.endStars) {
+    els.endStars.classList.toggle("hidden", !isVictory);
+    els.endStars.textContent = `${"★".repeat(earnedStars)}${"☆".repeat(3 - earnedStars)}`;
+  }
+  els.endSubtitle.textContent = isVictory
+    ? `已守住「${stage.name}」全部 ${state.totalWaves} 波进攻，星级已自动存档。`
+    : "敌人突破了最后一道防线，试试利用增幅台、晶簇或破盾电弧再战。";
+  els.endWave.textContent = `${state.wave}`;
+  els.endKills.textContent = `${state.kills}`;
+  els.endScore.textContent = `${state.score}`;
+  if (els.btnNextStage) els.btnNextStage.classList.toggle("hidden", !hasNext);
+  if (els.btnEndless) els.btnEndless.classList.toggle("hidden", !isVictory);
+  els.endOverlay.classList.remove("hidden");
+}
+
+export function updateUI() {
+  if (!els.hudGold) return;
+  const stage = MAPS[state.mapId] || STAGES[0];
+  if (els.stageBtnLabel) els.stageBtnLabel.textContent = `选关 · 第 ${stage.code} 关 ${stage.name}`;
+  if (els.hudStars) els.hudStars.textContent = `★ ${getTotalStars()}/${STAGES.length * 3}`;
+  if (els.codexCount) els.codexCount.textContent = `图鉴 ${getUnlockedCount()}/${Object.keys(ENEMY_DEFS).length}`;
+  if (els.codexNewDot) els.codexNewDot.classList.toggle("hidden", !(state.newlyUnlocked && state.newlyUnlocked.size > 0));
+  if (els.weatherBadge) {
+    if (state.weatherType === "none") {
+      els.weatherBadge.classList.add("hidden");
+    } else {
+      els.weatherBadge.classList.remove("hidden", "active-blizzard", "active-ionstorm");
+      if (state.weatherType === "blizzard") {
+        els.weatherBadge.textContent = state.weatherActive ? "暴风雪来袭（霜脉+30%）" : `暴风雪倒计时 ${Math.ceil(state.weatherTimer)}s`;
+        if (state.weatherActive) els.weatherBadge.classList.add("active-blizzard");
+      } else {
+        els.weatherBadge.textContent = state.weatherActive ? "电磁风暴（雷/光加速）" : `风暴倒计时 ${Math.ceil(state.weatherTimer)}s`;
+        if (state.weatherActive) els.weatherBadge.classList.add("active-ionstorm");
+      }
+    }
+  }
+
+  els.hudGold.textContent = `${state.gold}`;
+  els.hudHp.textContent = `${state.coreHp}/${MAX_CORE_HP}`;
+  els.hudWave.textContent = state.endless ? `${state.wave}/∞` : `${state.wave}/${state.totalWaves}`;
+  els.hudScore.textContent = `${state.score}`;
+  if (els.wavePreview) els.wavePreview.textContent = describeWave(state.wave + 1);
+
+  if (state.waveActive) {
+    if (state.spawnQueue.length === 0) {
+      els.btnStartWave.disabled = false;
+      els.btnStartWave.textContent = `提前第 ${state.wave + 1} 波 (+25g)`;
+    } else {
+      els.btnStartWave.disabled = true;
+      els.btnStartWave.textContent = `第 ${state.wave} 波进行中`;
+    }
+  } else {
+    els.btnStartWave.disabled = state.gameOver;
+    els.btnStartWave.textContent = `开始第 ${state.wave + 1} 波`;
+  }
+
+  if (state.orbitalCd > 0) {
+    els.btnOrbital.disabled = true;
+    els.btnOrbital.textContent = `轰炸冷却 ${Math.ceil(state.orbitalCd)}s`;
+  } else {
+    els.btnOrbital.disabled = state.gameOver;
+    els.btnOrbital.textContent = state.orbitalMode ? "点击战场释放 (Esc)" : "轨道轰炸 (Q)";
+  }
+
+  els.btnSpeed.textContent = `${state.speed}x`;
+  els.btnPause.textContent = state.paused ? "继续" : "暂停";
+  els.btnSound.textContent = sound.muted ? "音效: 关" : "音效: 开";
+
+  for (const [id, btn] of Object.entries(towerButtons)) {
+    if (!btn) continue;
+    const active = state.selectedBuild === id;
+    btn.style.borderColor = active ? TOWER_DEFS[id].color : "";
+    btn.style.opacity = state.gold >= TOWER_DEFS[id].cost || active ? "1" : "0.62";
+  }
+  if (els.buildHint) {
+    if (state.orbitalMode) els.buildHint.textContent = "点击战场任意位置呼叫轨道轰炸";
+    else if (state.selectedBuild) els.buildHint.textContent = `已选 ${TOWER_DEFS[state.selectedBuild].name} · 金框增幅台伤害+25%/射程+15%`;
+    else els.buildHint.textContent = "点击空地/增幅台建造，点击晶簇标记集火";
+  }
+  const sel = state.towers.find((t) => t.id === state.selectedTowerId);
+  if (sel) {
+    const def = TOWER_DEFS[sel.type];
+    const st = getTowerStats(sel);
+    const rawLvl = def.levels[sel.level - 1];
+    els.inspEmpty.classList.add("hidden");
+    els.inspPanel.classList.remove("hidden");
+    els.inspDot.style.backgroundColor = def.color;
+    els.inspName.textContent = def.name;
+    els.inspLevel.textContent = `Lv.${sel.level}`;
+    if (els.inspBoost) els.inspBoost.classList.toggle("hidden", !sel.boosted);
+    els.inspKills.textContent = `击杀 ${sel.kills}`;
+    els.inspDmg.textContent = `${st.dmg}`;
+    els.inspRange.textContent = `${st.range}`;
+    els.inspRate.textContent = `${st.rate.toFixed(2)}s`;
+    els.inspPerk.textContent = def.perk;
+    els.btnTarget.textContent = `目标: ${TARGET_LABELS[sel.targetMode]}`;
+    els.btnSell.textContent = `出售 ${Math.round(sel.invested * SELL_RATIO)}g`;
+    if (sel.level >= 3) {
+      els.btnUpgrade.disabled = true;
+      els.btnUpgrade.textContent = "已满级";
+    } else {
+      els.btnUpgrade.disabled = state.gold < rawLvl.upgCost;
+      els.btnUpgrade.textContent = `升级 ${rawLvl.upgCost}g`;
+    }
+  } else {
+    els.inspEmpty.classList.remove("hidden");
+    els.inspPanel.classList.add("hidden");
+  }
+}

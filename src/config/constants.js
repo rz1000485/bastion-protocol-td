@@ -1,0 +1,14 @@
+export const LOGICAL_W = 960;
+export const LOGICAL_H = 600;
+export const COLS = 16;
+export const ROWS = 10;
+export const TILE = 60;
+export const MAX_CORE_HP = 20;
+export const SELL_RATIO = 0.75;
+export const ORBITAL_COOLDOWN = 22;
+export const ORBITAL_RADIUS = 95;
+export const ORBITAL_DELAY = 0.5;
+export const SAVE_KEY = "bastion_td_save_v2";
+export const SAVE_CODE_VERSION = "BP1";
+export const TARGET_MODES = ["first", "strong", "weak", "close"];
+export const TARGET_LABELS = { first: "最前", strong: "最强", weak: "残血", close: "最近" };

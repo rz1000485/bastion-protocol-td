@@ -1,0 +1,329 @@
+import { LOGICAL_W, LOGICAL_H, COLS, ROWS, TILE, ORBITAL_RADIUS } from "../config/constants.js";
+import { TOWER_DEFS } from "../data/towers.js";
+import { state } from "../core/state.js";
+import { canPlaceTower, getTowerStats } from "../systems/towerSystem.js";
+import { palette } from "./palette.js";
+import { getCtx, drawRoundedRect } from "./canvasUtils.js";
+import { drawTowerSprite, drawEnemy } from "./entityRenderer.js";
+
+export function render() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  ctx.save();
+  if (state.shakeTime > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
+
+  // Terrain tiles
+  for (let y = 0; y < ROWS; y++) {
+    for (let x = 0; x < COLS; x++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? palette.groundA : palette.groundB;
+      ctx.fillRect(x * TILE, y * TILE, TILE, TILE);
+    }
+  }
+
+  // Carved paths (break across teleport jumps!)
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const pts of state.pathsPx) {
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].teleport) continue;
+      ctx.beginPath(); ctx.moveTo(pts[i - 1].x, pts[i - 1].y); ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.strokeStyle = palette.pathOuter; ctx.lineWidth = 46; ctx.stroke();
+      ctx.strokeStyle = palette.pathInner; ctx.lineWidth = 38; ctx.stroke();
+    }
+  }
+
+  // Portal link lines
+  for (const p of state.portals) {
+    ctx.save();
+    ctx.strokeStyle = p.color;
+    ctx.globalAlpha = 0.42;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath(); ctx.moveTo(p.inX, p.inY); ctx.lineTo(p.outX, p.outY); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Flow chevrons
+  ctx.fillStyle = palette.pathDash;
+  for (const pts of state.pathsPx) {
+    const offset = (state.time * 28) % 64;
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (pts[i + 1].teleport) continue;
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      for (let d = offset; d < len - 12; d += 64) {
+        ctx.save();
+        ctx.translate(a.x + (dx / len) * d, a.y + (dy / len) * d);
+        ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Boost Pads
+  for (const [bx, by] of state.boostTiles) {
+    const cx = bx * TILE + TILE / 2;
+    const cy = by * TILE + TILE / 2;
+    ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.85)";
+    ctx.lineWidth = 1.8;
+    drawRoundedRect(ctx, bx * TILE + 8, by * TILE + 8, TILE - 16, TILE - 16, 8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy + 5); ctx.lineTo(cx, cy - 3); ctx.lineTo(cx + 8, cy + 5);
+    ctx.moveTo(cx - 8, cy - 2); ctx.lineTo(cx, cy - 10); ctx.lineTo(cx + 8, cy - 2);
+    ctx.stroke();
+  }
+
+  // Obstacles
+  for (const [ox, oy] of state.obstacles) {
+    const cx = ox * TILE + TILE / 2;
+    const cy = oy * TILE + TILE / 2;
+    ctx.fillStyle = palette.shadow; drawRoundedRect(ctx, cx - 21, cy - 17, 42, 40, 9); ctx.fill();
+    ctx.fillStyle = palette.obstacleFill; ctx.strokeStyle = palette.obstacleStroke; ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, cx - 21, cy - 21, 42, 40, 9); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = palette.obstacleTop; drawRoundedRect(ctx, cx - 14, cy - 15, 28, 22, 6); ctx.fill();
+  }
+
+  // Energy Crystals
+  for (const c of state.crystals) {
+    const marked = state.markedCrystalId === c.id;
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    if (marked) {
+      ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, 23 + Math.sin(state.time * 8) * 1.5, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = palette.shadow;
+    ctx.beginPath(); ctx.ellipse(0, 12, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+    const bodyCol = c.hitFlash > 0 ? "#ffffff" : c.revealsBoost ? "#f59e0b" : "#10b981";
+    const hiCol = c.revealsBoost ? "#fef08a" : "#a7f3d0";
+    ctx.fillStyle = bodyCol; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(13, -4); ctx.lineTo(9, 13); ctx.lineTo(-9, 13); ctx.lineTo(-13, -4); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = hiCol;
+    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(7, -3); ctx.lineTo(0, 5); ctx.lineTo(-7, -3); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    // Crystal HP bar
+    const bw = 34;
+    const bx = c.x - bw / 2;
+    const by = c.y - 25;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.8)"; ctx.fillRect(bx, by, bw, 4);
+    ctx.fillStyle = c.revealsBoost ? "#fbbf24" : "#34d399";
+    ctx.fillRect(bx, by, bw * Math.max(0, c.hp / c.maxHp), 4);
+  }
+
+  // Portals
+  for (const p of state.portals) {
+    for (const [px, py, tag] of [[p.inX, p.inY, `${p.label}入`], [p.outX, p.outY, `${p.label}出`]]) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.strokeStyle = p.color; ctx.lineWidth = 2.6;
+      ctx.rotate(state.time * (tag.endsWith("入") ? 2.4 : -2.4));
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = p.color; ctx.globalAlpha = 0.22;
+      ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(tag, px, py + 0.5);
+    }
+  }
+
+  // Spawns
+  for (const [sx, sy] of state.spawnTiles) {
+    const cx = sx * TILE + TILE / 2;
+    const cy = sy * TILE + TILE / 2;
+    ctx.strokeStyle = palette.spawnColor; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 18 * (1 + Math.sin(state.time * 4) * 0.1), 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = palette.spawnColor;
+    ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("敌", cx, cy + 0.5);
+  }
+
+  // Core
+  {
+    const cx = state.coreTile[0] * TILE + TILE / 2;
+    const cy = state.coreTile[1] * TILE + TILE / 2;
+    ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
+    ctx.beginPath(); ctx.arc(cx, cy, 24 * (1 + Math.sin(state.time * 3) * 0.08), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = palette.coreColor; ctx.strokeStyle = "#d1fae5"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(`${state.coreHp}`, cx, cy + 0.5);
+  }
+
+  // Placement ticks
+  if (state.selectedBuild && !state.orbitalMode) {
+    for (let y = 0; y < ROWS; y++) {
+      for (let x = 0; x < COLS; x++) {
+        if (!canPlaceTower(x, y)) continue;
+        const px = x * TILE + 6;
+        const py = y * TILE + 6;
+        const pw = TILE - 12;
+        const ph = TILE - 12;
+        const tick = 7;
+        ctx.strokeStyle = state.grid[y][x] === 3 ? "#fbbf24" : palette.tickValid;
+        ctx.lineWidth = state.grid[y][x] === 3 ? 2 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(px, py + tick); ctx.lineTo(px, py); ctx.lineTo(px + tick, py);
+        ctx.moveTo(px + pw - tick, py); ctx.lineTo(px + pw, py); ctx.lineTo(px + pw, py + tick);
+        ctx.moveTo(px, py + ph - tick); ctx.lineTo(px, py + ph); ctx.lineTo(px + tick, py + ph);
+        ctx.moveTo(px + pw - tick, py + ph); ctx.lineTo(px + pw, py + ph); ctx.lineTo(px + pw, py + ph - tick);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Burn zones
+  for (const bz of state.burnZones) {
+    ctx.fillStyle = `rgba(234, 88, 12, ${Math.min(1, bz.life / 1.0) * 0.36})`;
+    ctx.beginPath(); ctx.arc(bz.x, bz.y, bz.radius, 0, Math.PI * 2); ctx.fill();
+  }
+  // Pulses
+  for (const pl of state.pulses) {
+    const a = Math.max(0, pl.life / pl.maxLife);
+    ctx.strokeStyle = pl.color; ctx.globalAlpha = a * 0.78; ctx.lineWidth = 3 * a + 1;
+    ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.radius, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // Selected range
+  if (state.selectedTowerId) {
+    const st = state.towers.find((t) => t.id === state.selectedTowerId);
+    if (st) {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.strokeStyle = TOWER_DEFS[st.type].color; ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(st.x, st.y, getTowerStats(st).range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  for (const t of state.towers) drawTowerSprite(ctx, t, 1);
+  for (const e of state.enemies) drawEnemy(ctx, e);
+
+  // Projectiles
+  for (const p of state.projectiles) {
+    if (p.kind === "bullet") {
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+    } else if (p.kind === "shell") {
+      const arcH = Math.sin(p.t * Math.PI) * 52;
+      ctx.fillStyle = palette.shadow; ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#f97316"; ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(p.x, p.y - arcH, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  for (const arc of state.arcs) {
+    const a = arc.life / arc.maxLife;
+    ctx.strokeStyle = `rgba(254, 240, 138, ${a})`; ctx.lineWidth = 3 * a + 1;
+    ctx.beginPath(); ctx.moveTo(arc.pts[0].x, arc.pts[0].y);
+    for (let i = 1; i < arc.pts.length; i++) {
+      const prev = arc.pts[i - 1];
+      const cur = arc.pts[i];
+      ctx.lineTo((prev.x + cur.x) / 2 + (Math.random() - 0.5) * 16, (prev.y + cur.y) / 2 + (Math.random() - 0.5) * 16);
+      ctx.lineTo(cur.x, cur.y);
+    }
+    ctx.stroke();
+  }
+  for (const b of state.beams) {
+    const a = b.life / b.maxLife;
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(16, 185, 129, ${a * 0.7})`; ctx.lineWidth = b.width * a;
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+    ctx.strokeStyle = `rgba(236, 253, 245, ${a})`; ctx.lineWidth = b.width * 0.35 * a;
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
+  }
+  for (const s of state.orbitalStrikes) {
+    const k = 1 - s.timer / s.maxTimer;
+    ctx.fillStyle = `rgba(239, 68, 68, ${0.12 + k * 0.22})`;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.radius * (1 - k * 0.65), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#fef08a"; ctx.lineWidth = 2 + k * 8;
+    ctx.beginPath(); ctx.moveTo(s.x, 0); ctx.lineTo(s.x, s.y); ctx.stroke();
+  }
+  for (const pt of state.particles) {
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Weather Overlay Effects
+  if (state.weatherType === "blizzard") {
+    if (state.weatherActive) {
+      ctx.fillStyle = "rgba(186, 230, 253, 0.10)";
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    }
+    ctx.fillStyle = state.weatherActive ? "rgba(240, 249, 255, 0.78)" : "rgba(224, 242, 254, 0.34)";
+    for (const f of state.weatherFlakes) {
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (state.weatherType === "ionstorm" && state.weatherActive) {
+    ctx.fillStyle = "rgba(250, 204, 21, 0.08)";
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.strokeStyle = "rgba(254, 240, 138, 0.72)";
+    ctx.lineWidth = 1.6;
+    for (const f of state.weatherFlakes) {
+      if (f.life > 0.05) {
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.y);
+        ctx.lineTo(f.x + 12, f.y - 16);
+        ctx.lineTo(f.x + 4, f.y - 16);
+        ctx.lineTo(f.x + 16, f.y - 34);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Float text
+  ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  for (const ft of state.floatTexts) {
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+    ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // Hover preview
+  if (state.orbitalMode && state.hoverPos) {
+    const { x, y } = state.hoverPos;
+    ctx.fillStyle = "rgba(239, 68, 68, 0.16)";
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(x, y, ORBITAL_RADIUS, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(x - 16, y); ctx.lineTo(x + 16, y); ctx.moveTo(x, y - 16); ctx.lineTo(x, y + 16); ctx.stroke();
+  } else if (state.selectedBuild && state.hoverTile) {
+    const [gx, gy] = state.hoverTile;
+    const valid = canPlaceTower(gx, gy) && state.gold >= TOWER_DEFS[state.selectedBuild].cost;
+    const cx = gx * TILE + TILE / 2;
+    const cy = gy * TILE + TILE / 2;
+    const boosted = valid && state.grid[gy][gx] === 3;
+    const baseRange = TOWER_DEFS[state.selectedBuild].levels[0].range;
+    const range = Math.round(baseRange * (boosted ? 1.15 : 1));
+    ctx.fillStyle = valid ? (boosted ? "rgba(245, 158, 11, 0.16)" : "rgba(16, 185, 129, 0.12)") : "rgba(239, 68, 68, 0.14)";
+    ctx.strokeStyle = valid ? (boosted ? "#fbbf24" : palette.tickValid) : palette.tickBad;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.setLineDash([]);
+    drawTowerSprite(ctx, { type: state.selectedBuild, x: cx, y: cy, level: 1, boosted, angle: 0, recoil: 0 }, valid ? 0.85 : 0.45);
+  }
+
+  ctx.restore();
+}

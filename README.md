@@ -1,12 +1,82 @@
 # 铁壁防线 · Bastion Protocol
 
-零外部美术素材、单文件 HTML5 Canvas + Web Audio API 八关战役战术塔防游戏。
+零外部美术素材、零构建依赖的模块化 HTML5 Canvas + Web Audio API（原生 ES Modules）八关战役战术塔防游戏。
 
 ## 在线游玩（支持手机 / 电脑微信直接点开）
 
 - **GitHub Pages**：https://rz1000485.github.io/bastion-protocol-td/
 
-> 提示：微信聊天窗口会禁用本地 `.html` 附件的 JavaScript，但支持直接打开上面的 HTTPS 网页链接（若微信内有缓存旧版本，点击右上角 `...` → **刷新** 即可加载八关战役最新版）。
+> 提示：项目采用原生 ES Modules 多目录结构，浏览器会拦截直接双击 `file://` 打开本地 `index.html` 的模块请求。本地调试请先启动静态 HTTP 服务；微信聊天窗口请直接打开上面的 HTTPS 网页链接（若有旧缓存，点击右上角 `...` → **刷新**）。
+
+## 本地运行与测试
+
+```bash
+# 1. 启动本地静态服务（无需 npm install / 打包）
+python3 -m http.server 8080
+# 浏览器打开 http://localhost:8080/
+
+# 2. 运行无头核心系统自动化测试（Node.js 18+）
+node --test tests/systems.test.mjs
+```
+
+## 目录结构
+
+```text
+bastion-protocol-td/
+├── index.html                        # 页面骨架（引用 ./styles/*.css 与 ./src/main.js）
+├── README.md                         # 项目说明、目录结构与运行指南
+├── .nojekyll                         # GitHub Pages 静态托管标记
+├── styles/
+│   ├── theme.css                     # 主题变量（深/浅色）、基础重置与通用工具类
+│   ├── hud.css                       # 顶栏、HUD 数值、按钮、天气与波次预告样式
+│   ├── battlefield.css               # 画布战场、结算遮罩、造塔栏、战术面板与图例样式
+│   └── modals.css                    # 选关弹窗、战术图鉴、存档码 UI 与响应式断点
+├── src/
+│   ├── main.js                       # 入口：绑定 uiHooks、初始化画布/存档/事件、驱动主循环
+│   ├── config/
+│   │   └── constants.js              # 逻辑分辨率、网格尺寸、核心血量、技能与存档常量
+│   ├── data/
+│   │   ├── biomes.js                 # 8 套地形深浅色主题色板
+│   │   ├── stages.js                 # 8 大战役关卡定义（STAGES / MAPS）
+│   │   ├── towers.js                 # 5 种防御塔 Lv.1–Lv.3 数值与专精定义
+│   │   └── enemies.js                # 8 种敌人定义、图鉴顺序与地形机关说明
+│   ├── core/
+│   │   ├── math.js                   # 几何距离与色彩亮度工具函数
+│   │   ├── state.js                  # 全局共享运行时状态对象与重置函数
+│   │   ├── effects.js                # 震屏、飘字、粒子特效生成
+│   │   └── hooks.js                  # UI 回调注册表（解耦 systems/ 与 DOM/渲染层）
+│   ├── audio/
+│   │   └── SoundEngine.js            # Web Audio API 合成音效引擎
+│   ├── storage/
+│   │   ├── saveManager.js            # localStorage 读写、重置与星级/图鉴统计
+│   │   └── saveCode.js               # BP1 36 进制存档码校验、导出与合并导入
+│   ├── systems/
+│   │   ├── weatherSystem.js          # 动态天气周期与雪花/闪电粒子更新
+│   │   ├── mapSystem.js              # 地图网格构建、加载与对局重置
+│   │   ├── waveSystem.js             # 分关波次生成、无尽缩放、预告与发波
+│   │   ├── crystalSystem.js          # 能量晶簇受损、碎裂奖励与集火标记
+│   │   ├── enemySystem.js            # 敌军生成、护盾/护甲结算、治疗/分裂与寻路推进
+│   │   ├── towerSystem.js            # 造塔、增幅/天气加成、升级、目标选择与开火逻辑
+│   │   ├── combatSystem.js           # 轨道轰炸、灼烧余烬、弹道与 VFX 衰减
+│   │   └── simulation.js             # 主仿真步进调度与波次肃清/胜利结算
+│   ├── render/
+│   │   ├── palette.js                # 当前主题/关卡渲染色板同步
+│   │   ├── canvasUtils.js            # Canvas 实例管理、DPR 适配与圆角矩形绘制
+│   │   ├── entityRenderer.js         # 防御塔与敌军单位矢量绘制
+│   │   ├── battlefieldRenderer.js    # 主战场完整渲染管线
+│   │   ├── miniMapRenderer.js        # 选关弹窗迷你地图渲染
+│   │   └── portraitRenderer.js       # 战术图鉴敌方头像/剪影渲染
+│   └── ui/
+│       ├── dom.js                    # DOM 节点引用集中注册
+│       ├── toast.js                  # 顶部轻量提示条
+│       ├── modalPause.js             # 弹窗自动暂停与状态恢复
+│       ├── hud.js                    # HUD 刷新与胜利/失败结算遮罩
+│       ├── stageModal.js             # 8 关战役选关弹窗
+│       ├── codexModal.js             # 渐进式战术图鉴与存档码导入/导出交互
+│       └── input.js                  # 指针/触屏/按钮/快捷键事件绑定
+└── tests/
+    └── systems.test.mjs              # 核心玩法系统与存档码 Node.js 自动化测试
+```
 
 ## 战役关卡（8 大防区 · 24 星评价）
 
@@ -26,14 +96,15 @@
 - **战术增幅台**：放置于金框增幅台上的炮塔获得 **伤害 +25% / 射程 +15%**
 - **可击破能量晶簇**：点击标记集火（仅战斗波次中攻击），击碎掉落金币，金色晶簇额外显露隐藏增幅台
 - **动态天气**：极寒暴风雪（强化霜脉）与电磁风暴（加速磁暴塔与电磁炮）
-- **本地存档**：自动保存每关 `1–3 ★` 最佳星级与最高分（通关后支持「下一关」及「无尽模式」）
+- **本地存档与存档码**：自动保存每关 `1–3 ★` 最佳星级、最高分、已解锁图鉴与击杀数，支持 `BP1-...` 36 进制存档码导出与合并导入
 - **渐进式战术图鉴（快捷键 `C`）**：初始全部隐藏为 `???`（0/8），每当新敌军在战场首次出现后自动收录解锁，展示基础与当前波次折算生命/护盾、护甲、移速、赏金、累计歼灭数、特性与克制建议（未解锁敌人在波次预告中也隐藏为「未知敌军」；内含地形机关与我方武装参考页签，打开弹窗自动暂停）。
 
 ## 快捷键
 
 - `1`–`5`：选择要建造的防御塔
 - `Q`：进入 / 取消轨道轰炸瞄准
+- `C`：打开 / 关闭战术图鉴
 - `U`：升级当前选中的炮塔
 - `S` / `Backspace` / `Delete`：出售当前选中的炮塔（返还 75% 金币）
 - `Space`：暂停 / 继续
-- `Esc` / 右键：关闭选关弹窗或取消当前选择
+- `Esc` / 右键：关闭选关/图鉴弹窗或取消当前选择

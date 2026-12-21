@@ -1,0 +1,213 @@
+import { LOGICAL_W, LOGICAL_H, COLS, ROWS, TILE } from "../config/constants.js";
+import { STAGES } from "../data/stages.js";
+import { state } from "../core/state.js";
+import { sound } from "../audio/SoundEngine.js";
+import { resetGame } from "../systems/mapSystem.js";
+import { startNextWave } from "../systems/waveSystem.js";
+import { toggleCrystalMark } from "../systems/crystalSystem.js";
+import { placeTower, upgradeTower, cycleTargetMode, sellTower } from "../systems/towerSystem.js";
+import { triggerOrbitalStrike } from "../systems/combatSystem.js";
+import { getCanvas, resizeCanvas } from "../render/canvasUtils.js";
+import { syncThemePalette } from "../render/palette.js";
+import { render } from "../render/battlefieldRenderer.js";
+import { els, towerButtons } from "./dom.js";
+import { showToast } from "./toast.js";
+import { updateUI } from "./hud.js";
+import { openStageModal, closeStageModal } from "./stageModal.js";
+import {
+  renderCodexModal,
+  switchCodexTab,
+  openCodexModal,
+  closeCodexModal,
+  handleExportSave,
+  handleImportSave,
+  handleResetSave
+} from "./codexModal.js";
+
+export function getLogicalPos(clientX, clientY) {
+  const canvas = getCanvas();
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
+    y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+  };
+}
+
+export function handleCanvasClick(clientX, clientY) {
+  sound.unlock();
+  const pos = getLogicalPos(clientX, clientY);
+  const gx = Math.floor(pos.x / TILE);
+  const gy = Math.floor(pos.y / TILE);
+  if (state.orbitalMode) { triggerOrbitalStrike(pos.x, pos.y); return; }
+
+  const crystal = state.crystals.find((c) => c.gx === gx && c.gy === gy);
+  if (crystal) {
+    toggleCrystalMark(crystal);
+    return;
+  }
+
+  const existing = state.towers.find((t) => t.gx === gx && t.gy === gy);
+  if (existing) {
+    state.selectedTowerId = existing.id;
+    state.selectedBuild = null;
+    updateUI();
+    return;
+  }
+  if (state.selectedBuild) {
+    const placed = placeTower(state.selectedBuild, gx, gy);
+    if (!placed && state.grid[gy] && state.grid[gy][gx] !== 0 && state.grid[gy][gx] !== 3) {
+      state.selectedTowerId = null;
+      updateUI();
+    }
+  } else {
+    state.selectedTowerId = null;
+    updateUI();
+  }
+}
+
+export function bindEvents() {
+  const canvas = getCanvas();
+  if (!canvas) return;
+  let lastTouchTs = 0;
+  const updateHover = (clientX, clientY) => {
+    const pos = getLogicalPos(clientX, clientY);
+    state.hoverPos = pos;
+    const gx = Math.floor(pos.x / TILE);
+    const gy = Math.floor(pos.y / TILE);
+    state.hoverTile = gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS ? [gx, gy] : null;
+  };
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("WeixinJSBridgeReady", () => sound.unlock(), false);
+  }
+  canvas.addEventListener("pointermove", (e) => updateHover(e.clientX, e.clientY));
+  canvas.addEventListener("pointerleave", () => { state.hoverPos = null; state.hoverTile = null; });
+  canvas.addEventListener("touchstart", (e) => {
+    sound.unlock();
+    if (e.touches && e.touches[0]) { e.preventDefault(); updateHover(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    if (e.touches && e.touches[0]) { e.preventDefault(); updateHover(e.touches[0].clientX, e.touches[0].clientY); }
+  }, { passive: false });
+  canvas.addEventListener("touchend", (e) => {
+    if (e.changedTouches && e.changedTouches[0]) {
+      e.preventDefault();
+      lastTouchTs = Date.now();
+      handleCanvasClick(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    }
+  }, { passive: false });
+  canvas.addEventListener("click", (e) => {
+    if (Date.now() - lastTouchTs < 450) return;
+    handleCanvasClick(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    state.selectedBuild = null;
+    state.selectedTowerId = null;
+    state.orbitalMode = false;
+    updateUI();
+  });
+  for (const [id, btn] of Object.entries(towerButtons)) {
+    if (!btn) continue;
+    btn.addEventListener("click", () => {
+      sound.unlock();
+      state.orbitalMode = false;
+      state.selectedTowerId = null;
+      state.selectedBuild = state.selectedBuild === id ? null : id;
+      updateUI();
+    });
+  }
+  if (els.mapSelect) els.mapSelect.addEventListener("change", () => { sound.unlock(); resetGame(els.mapSelect.value); });
+  if (els.btnStageModal) els.btnStageModal.addEventListener("click", () => { sound.unlock(); openStageModal(); });
+  if (els.btnCloseStageModal) els.btnCloseStageModal.addEventListener("click", closeStageModal);
+  if (els.stageModal) els.stageModal.addEventListener("click", (e) => { if (e.target === els.stageModal) closeStageModal(); });
+  if (els.btnCodex) els.btnCodex.addEventListener("click", () => { sound.unlock(); openCodexModal(); });
+  if (els.btnCloseCodex) els.btnCloseCodex.addEventListener("click", closeCodexModal);
+  if (els.codexModal) els.codexModal.addEventListener("click", (e) => { if (e.target === els.codexModal) closeCodexModal(); });
+  if (els.codexTabEnemies) els.codexTabEnemies.addEventListener("click", () => { sound.unlock(); switchCodexTab("enemies"); });
+  if (els.codexTabTerrain) els.codexTabTerrain.addEventListener("click", () => { sound.unlock(); switchCodexTab("terrain"); });
+  if (els.codexTabTowers) els.codexTabTowers.addEventListener("click", () => { sound.unlock(); switchCodexTab("towers"); });
+
+  if (els.btnExportSave) els.btnExportSave.addEventListener("click", handleExportSave);
+  if (els.btnImportSave) els.btnImportSave.addEventListener("click", handleImportSave);
+  if (els.saveCodeInput) {
+    els.saveCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); handleImportSave(); }
+    });
+  }
+  if (els.btnResetSave) els.btnResetSave.addEventListener("click", handleResetSave);
+
+  els.btnStartWave.addEventListener("click", () => { sound.unlock(); startNextWave(true); });
+  els.btnOrbital.addEventListener("click", () => {
+    sound.unlock();
+    if (state.orbitalCd > 0) return;
+    state.orbitalMode = !state.orbitalMode;
+    if (state.orbitalMode) state.selectedBuild = null;
+    updateUI();
+  });
+  els.btnSpeed.addEventListener("click", () => { sound.unlock(); state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1; updateUI(); });
+  els.btnPause.addEventListener("click", () => { sound.unlock(); state.paused = !state.paused; updateUI(); });
+  els.btnSound.addEventListener("click", () => { sound.muted = !sound.muted; if (!sound.muted) sound.unlock(); updateUI(); });
+  els.btnReset.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
+  els.btnOverlayRestart.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
+  if (els.btnNextStage) {
+    els.btnNextStage.addEventListener("click", () => {
+      sound.unlock();
+      const nextIdx = Math.min(STAGES.length - 1, state.stageIndex + 1);
+      resetGame(STAGES[nextIdx].id);
+      showToast(`第 ${STAGES[nextIdx].code} 关：${STAGES[nextIdx].name}`);
+    });
+  }
+  els.btnEndless.addEventListener("click", () => {
+    sound.unlock();
+    state.endless = true;
+    els.endOverlay.classList.add("hidden");
+    showToast("无尽模式开启：敌军强度持续飙升！");
+    updateUI();
+  });
+  els.btnUpgrade.addEventListener("click", () => { sound.unlock(); upgradeTower(state.selectedTowerId); });
+  els.btnTarget.addEventListener("click", () => { sound.unlock(); cycleTargetMode(state.selectedTowerId); });
+  els.btnSell.addEventListener("click", () => { sound.unlock(); sellTower(state.selectedTowerId); });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
+    const k = e.key.toLowerCase();
+    if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
+    else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
+    else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
+    else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
+    else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
+    else if (k === "q") {
+      if (state.orbitalCd <= 0 && !state.gameOver) {
+        state.orbitalMode = !state.orbitalMode;
+        if (state.orbitalMode) state.selectedBuild = null;
+        updateUI();
+      }
+    } else if (k === "c") {
+      if (els.codexModal && !els.codexModal.classList.contains("hidden")) closeCodexModal();
+      else openCodexModal();
+    } else if (k === " ") {
+      e.preventDefault();
+      state.paused = !state.paused;
+      updateUI();
+    } else if (k === "u" && state.selectedTowerId) {
+      upgradeTower(state.selectedTowerId);
+    } else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) {
+      e.preventDefault();
+      sellTower(state.selectedTowerId);
+    } else if (k === "escape") {
+      closeStageModal();
+      closeCodexModal();
+      state.selectedBuild = null;
+      state.selectedTowerId = null;
+      state.orbitalMode = false;
+      updateUI();
+    }
+  });
+
+  window.addEventListener("themechange", () => {
+    syncThemePalette();
+    render();
+    if (els.codexModal && !els.codexModal.classList.contains("hidden")) renderCodexModal();
+  });
+  window.addEventListener("resize", () => { resizeCanvas(); render(); });
+}
