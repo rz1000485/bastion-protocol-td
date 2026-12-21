@@ -211,22 +211,27 @@ describe("Combat, Enemies, Crystals, Codex & Wave Simulation", () => {
   });
 });
 
-describe("BP1 Base36 Save Code Round-Trip & Merge", () => {
+describe("BP2 Salted Obfuscated Save Code Round-Trip & Merge", () => {
   beforeEach(() => {
     clearSaveData();
   });
 
-  it("encodes, validates checksum, and max-merges imported save data", () => {
+  it("encodes BP2, rejects BP1 & tampered codes, and max-merges imported save data", () => {
     saveData.stars = { stage1: 3, stage4: 2, stage8: 1 };
     saveData.bestScore = { stage1: 5400, stage8: 12345 };
     saveData.seenEnemies = { scout: true, shielder: true, titan: true };
     saveData.enemyKills = { scout: 42, titan: 3 };
 
     const code = encodeSaveCode();
-    assert.match(code, /^BP1-[0-9A-Z]+-[0-9A-Z]+-[0-9A-Z.]+-[0-9A-Z.]+-[0-9A-Z]{3}$/);
+    assert.match(code, /^BP2-[Q7W2E9R4T5Y8U3P6A0SDFGHJKLZXCVBN]+$/);
 
-    // Tampered checksum rejected
-    const badCode = code.slice(0, -1) + (code.endsWith("0") ? "1" : "0");
+    // Rejects legacy BP1 format
+    assert.equal(importSaveCode("BP1-0-1-0-7-Y3S").ok, false);
+
+    // Tampered payload rejected
+    const lastChar = code[code.length - 1];
+    const replacement = lastChar === "Q" ? "7" : "Q";
+    const badCode = code.slice(0, -1) + replacement;
     assert.equal(importSaveCode(badCode).ok, false);
 
     // Merge into partial local save (keeps higher local values and adds higher remote values)
