@@ -69,6 +69,9 @@ export class SoundEngine {
       case "wave":     if (this.canPlay("wave", 250))    { this.tone(262, 330, 0.18, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(392, 523, 0.22, "triangle", 0.06), 140); } break;
       case "discover": if (this.canPlay("discover", 300)) { this.tone(587, 880, 0.12, "sine", 0.055); setTimeout(() => this.ctx && !this.muted && this.tone(880, 1174, 0.15, "triangle", 0.045), 85); } break;
       case "orbital":  if (this.canPlay("orbital", 250)) { this.tone(120, 36, 0.55, "sawtooth", 0.11); this.noise(0.48, 360, 0.12); } break;
+      case "radio":    if (this.canPlay("radio", 220)) { this.tone(740, 980, 0.07, "sine", 0.045); setTimeout(() => this.ctx && !this.muted && this.tone(1040, 860, 0.08, "triangle", 0.035), 65); } break;
+      case "type":     if (this.canPlay("type", 45)) this.tone(620, 540, 0.025, "sine", 0.018); break;
+      case "fanfare":  if (this.canPlay("fanfare", 400)) { this.tone(523, 659, 0.16, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(659, 784, 0.18, "triangle", 0.06), 130); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1046, 0.28, "sine", 0.065), 270); } break;
     }
   }
 }

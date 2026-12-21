@@ -13,7 +13,8 @@ export function enterModalPause() {
 export function exitModalPauseIfClear() {
   const stageOpen = els.stageModal && !els.stageModal.classList.contains("hidden");
   const codexOpen = els.codexModal && !els.codexModal.classList.contains("hidden");
-  if (!stageOpen && !codexOpen && modalPauseBackup !== null) {
+  const storyOpen = els.storyModal && !els.storyModal.classList.contains("hidden");
+  if (!stageOpen && !codexOpen && !storyOpen && modalPauseBackup !== null) {
     state.paused = modalPauseBackup;
     modalPauseBackup = null;
   }

@@ -2,6 +2,7 @@ import { state } from "../core/state.js";
 import { addFloatText, addParticles } from "../core/effects.js";
 import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
+import { triggerGoldenCrystalRadio } from "./storySystem.js";
 
 export function damageCrystal(crystal, rawDmg, sourceTower = null) {
   if (!crystal || crystal.hp <= 0) return 0;
@@ -18,6 +19,7 @@ export function damageCrystal(crystal, rawDmg, sourceTower = null) {
       state.grid[crystal.gy][crystal.gx] = 3;
       state.boostTiles.push([crystal.gx, crystal.gy]);
       uiHooks.onToast(`晶簇碎裂！获得 +${crystal.reward}g 并显露增幅台`);
+      triggerGoldenCrystalRadio();
     } else {
       state.grid[crystal.gy][crystal.gx] = 0;
       uiHooks.onToast(`晶簇碎裂！获得 +${crystal.reward}g`);

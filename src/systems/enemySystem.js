@@ -6,6 +6,7 @@ import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
 import { saveData, persistSave } from "../storage/saveManager.js";
 import { waveHpMultiplier } from "./waveSystem.js";
+import { triggerFirstEnemyRadio, triggerCoreLowRadio } from "./storySystem.js";
 
 export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverride = null) {
   const def = ENEMY_DEFS[typeId];
@@ -53,6 +54,7 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
     persistSave();
     sound.play("discover");
     uiHooks.onToast(`图鉴已收录新敌军：${def.name}`);
+    triggerFirstEnemyRadio(typeId);
     uiHooks.onUiUpdate();
     uiHooks.onCodexRefresh();
   }
@@ -175,6 +177,9 @@ export function stepEnemies(dt) {
         addParticles(e.x, e.y, "#ef4444", 14, 120, 3.5);
         addFloatText(e.x, e.y - 16, `-${e.coreDmg} 核心`, "#ef4444");
         state.enemies.splice(i, 1);
+        if (state.coreHp > 0 && state.coreHp <= 8) {
+          triggerCoreLowRadio();
+        }
         if (state.coreHp <= 0) {
           state.gameOver = true;
           uiHooks.onEndOverlay(false);

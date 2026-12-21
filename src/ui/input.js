@@ -23,6 +23,13 @@ import {
   handleImportSave,
   handleResetSave
 } from "./codexModal.js";
+import { dismissRadio } from "./radioBanner.js";
+import {
+  isStoryModalOpen,
+  advanceStoryOrFinish,
+  skipStoryModal,
+  openCurrentStageBriefing
+} from "./storyModal.js";
 
 export function getLogicalPos(clientX, clientY) {
   const canvas = getCanvas();
@@ -120,12 +127,19 @@ export function bindEvents() {
   if (els.btnStageModal) els.btnStageModal.addEventListener("click", () => { sound.unlock(); openStageModal(); });
   if (els.btnCloseStageModal) els.btnCloseStageModal.addEventListener("click", closeStageModal);
   if (els.stageModal) els.stageModal.addEventListener("click", (e) => { if (e.target === els.stageModal) closeStageModal(); });
+  if (els.btnBriefing) els.btnBriefing.addEventListener("click", () => { sound.unlock(); openCurrentStageBriefing(); });
   if (els.btnCodex) els.btnCodex.addEventListener("click", () => { sound.unlock(); openCodexModal(); });
   if (els.btnCloseCodex) els.btnCloseCodex.addEventListener("click", closeCodexModal);
   if (els.codexModal) els.codexModal.addEventListener("click", (e) => { if (e.target === els.codexModal) closeCodexModal(); });
   if (els.codexTabEnemies) els.codexTabEnemies.addEventListener("click", () => { sound.unlock(); switchCodexTab("enemies"); });
   if (els.codexTabTerrain) els.codexTabTerrain.addEventListener("click", () => { sound.unlock(); switchCodexTab("terrain"); });
   if (els.codexTabTowers) els.codexTabTowers.addEventListener("click", () => { sound.unlock(); switchCodexTab("towers"); });
+  if (els.codexTabStory) els.codexTabStory.addEventListener("click", () => { sound.unlock(); switchCodexTab("story"); });
+
+  if (els.btnRadioClose) els.btnRadioClose.addEventListener("click", () => { sound.unlock(); dismissRadio(); });
+  if (els.btnStoryNext) els.btnStoryNext.addEventListener("click", () => { sound.unlock(); advanceStoryOrFinish(); });
+  if (els.storyDialogueBox) els.storyDialogueBox.addEventListener("click", () => { sound.unlock(); advanceStoryOrFinish(); });
+  if (els.btnStorySkip) els.btnStorySkip.addEventListener("click", () => { sound.unlock(); skipStoryModal(); });
 
   if (els.btnExportSave) els.btnExportSave.addEventListener("click", handleExportSave);
   if (els.btnImportSave) els.btnImportSave.addEventListener("click", handleImportSave);
@@ -171,6 +185,18 @@ export function bindEvents() {
   window.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
     const k = e.key.toLowerCase();
+    if (isStoryModalOpen()) {
+      if (k === " " || k === "enter") {
+        e.preventDefault();
+        sound.unlock();
+        advanceStoryOrFinish();
+      } else if (k === "escape") {
+        e.preventDefault();
+        sound.unlock();
+        skipStoryModal();
+      }
+      return;
+    }
     if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
     else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
     else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
@@ -182,6 +208,9 @@ export function bindEvents() {
         if (state.orbitalMode) state.selectedBuild = null;
         updateUI();
       }
+    } else if (k === "b") {
+      sound.unlock();
+      openCurrentStageBriefing();
     } else if (k === "c") {
       if (els.codexModal && !els.codexModal.classList.contains("hidden")) closeCodexModal();
       else openCodexModal();

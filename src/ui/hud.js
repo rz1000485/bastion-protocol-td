@@ -35,7 +35,11 @@ export function updateUI() {
   if (els.stageBtnLabel) els.stageBtnLabel.textContent = `选关 · 第 ${stage.code} 关 ${stage.name}`;
   if (els.hudStars) els.hudStars.textContent = `★ ${getTotalStars()}/${STAGES.length * 3}`;
   if (els.codexCount) els.codexCount.textContent = `图鉴 ${getUnlockedCount()}/${Object.keys(ENEMY_DEFS).length}`;
-  if (els.codexNewDot) els.codexNewDot.classList.toggle("hidden", !(state.newlyUnlocked && state.newlyUnlocked.size > 0));
+  if (els.codexNewDot) {
+    const hasNewEnemy = state.newlyUnlocked && state.newlyUnlocked.size > 0;
+    const hasNewStory = state.newlyUnlockedStory && state.newlyUnlockedStory.size > 0;
+    els.codexNewDot.classList.toggle("hidden", !(hasNewEnemy || hasNewStory));
+  }
   if (els.weatherBadge) {
     if (state.weatherType === "none") {
       els.weatherBadge.classList.add("hidden");

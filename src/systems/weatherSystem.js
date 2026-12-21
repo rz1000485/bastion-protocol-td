@@ -1,6 +1,7 @@
 import { LOGICAL_W, LOGICAL_H } from "../config/constants.js";
 import { state } from "../core/state.js";
 import { uiHooks } from "../core/hooks.js";
+import { triggerWeatherRadio } from "./storySystem.js";
 
 export function initWeatherFlakes(type) {
   const list = [];
@@ -36,10 +37,16 @@ export function stepWeather(dt) {
       state.weatherActive = !state.weatherActive;
       if (state.weatherType === "blizzard") {
         state.weatherTimer = state.weatherActive ? 3.8 : 14.0;
-        if (state.weatherActive) uiHooks.onToast("暴风雪降临！霜脉强化 +30% / 其它炮塔减速");
+        if (state.weatherActive) {
+          uiHooks.onToast("暴风雪降临！霜脉强化 +30% / 其它炮塔减速");
+          triggerWeatherRadio("blizzard");
+        }
       } else if (state.weatherType === "ionstorm") {
         state.weatherTimer = state.weatherActive ? 4.0 : 12.0;
-        if (state.weatherActive) uiHooks.onToast("电磁风暴！磁暴与电磁炮充能加速 24%");
+        if (state.weatherActive) {
+          uiHooks.onToast("电磁风暴！磁暴与电磁炮充能加速 24%");
+          triggerWeatherRadio("ionstorm");
+        }
       }
     }
   } else {

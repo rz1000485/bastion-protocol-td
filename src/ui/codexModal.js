@@ -3,15 +3,23 @@ import { TOWER_DEFS } from "../data/towers.js";
 import { ENEMY_DEFS, CODEX_ENEMY_ORDER, TERRAIN_CODEX_ITEMS } from "../data/enemies.js";
 import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
-import { saveData, clearSaveData, getUnlockedCount } from "../storage/saveManager.js";
+import {
+  saveData,
+  clearSaveData,
+  getUnlockedCount,
+  getUnlockedStoryCount,
+  getTotalStoryCount
+} from "../storage/saveManager.js";
 import { encodeSaveCode, importSaveCode } from "../storage/saveCode.js";
 import { waveHpMultiplier } from "../systems/waveSystem.js";
+import { getStoryArchiveData } from "../systems/storySystem.js";
 import { renderEnemyPortrait } from "../render/portraitRenderer.js";
 import { els } from "./dom.js";
 import { showToast } from "./toast.js";
 import { enterModalPause, exitModalPauseIfClear } from "./modalPause.js";
 import { updateUI } from "./hud.js";
 import { buildStageModalCards } from "./stageModal.js";
+import { replayStoryByKey } from "./storyModal.js";
 
 function setSaveCodeStatus(msg, kind = "") {
   if (!els.saveCodeStatus) return;
@@ -23,12 +31,19 @@ function setSaveCodeStatus(msg, kind = "") {
 export function renderCodexModal() {
   const unlocked = getUnlockedCount();
   const total = Object.keys(ENEMY_DEFS).length;
+  const storyUnlocked = getUnlockedStoryCount();
+  const storyTotal = getTotalStoryCount();
+
   if (els.codexTabEnemies) {
     els.codexTabEnemies.textContent = `敌方情报 (${unlocked}/${total})`;
     els.codexTabEnemies.classList.toggle("active", state.codexTab === "enemies");
   }
   if (els.codexTabTerrain) els.codexTabTerrain.classList.toggle("active", state.codexTab === "terrain");
   if (els.codexTabTowers) els.codexTabTowers.classList.toggle("active", state.codexTab === "towers");
+  if (els.codexTabStory) {
+    els.codexTabStory.textContent = `剧情档案 (${storyUnlocked}/${storyTotal})`;
+    els.codexTabStory.classList.toggle("active", state.codexTab === "story");
+  }
   if (!els.codexContent || typeof document === "undefined" || typeof document.createElement !== "function") return;
   els.codexContent.innerHTML = "";
   const waveScale = waveHpMultiplier(Math.max(1, state.wave || 1));
@@ -84,7 +99,7 @@ export function renderCodexModal() {
       card.innerHTML = `<div class="codex-title"><span>${it.title}</span><span class="codex-role">${it.badge}</span></div><div class="codex-trait">${it.desc}</div>`;
       els.codexContent.appendChild(card);
     }
-  } else {
+  } else if (state.codexTab === "towers") {
     for (const t of Object.values(TOWER_DEFS)) {
       const l1 = t.levels[0];
       const l2 = t.levels[1];
@@ -105,12 +120,100 @@ export function renderCodexModal() {
     orb.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#dc2626;margin-right:6px;"></span>轨道轰炸（快捷键 Q）</span><span class="codex-role">冷却 22s</span></div>
       <div class="codex-trait">免费指挥官技能，半径 95px，0.5s 激光信标预警后造成 <strong>180 + 波次×28</strong> 点真实伤害并眩晕目标（泰坦领主上限 0.3s）。</div>`;
     els.codexContent.appendChild(orb);
+  } else {
+    const archive = getStoryArchiveData();
+
+    const theaterHead = document.createElement("div");
+    theaterHead.className = "codex-section-header";
+    theaterHead.innerHTML = `<span>战役通讯回放</span><span>点击已解锁条目可重温演出</span>`;
+    els.codexContent.appendChild(theaterHead);
+
+    for (const item of archive.theaterItems) {
+      const card = document.createElement("div");
+      card.className = `codex-card${item.unlocked ? "" : " locked"}`;
+      const titleDiv = document.createElement("div");
+      titleDiv.className = "codex-title";
+      titleDiv.innerHTML = `<span>${item.unlocked ? item.title : `加密通讯 · ${item.title}`}</span><span class="codex-role">${item.badge}</span>`;
+      card.appendChild(titleDiv);
+
+      if (!item.unlocked) {
+        const note = document.createElement("div");
+        note.className = "codex-note";
+        note.textContent = item.hint;
+        card.appendChild(note);
+      } else {
+        const row = document.createElement("div");
+        row.className = "codex-replay-row";
+        if (item.key === "prologue" || item.key === "epilogue") {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-primary btn-replay";
+          btn.textContent = "▶ 回放演出";
+          btn.addEventListener("click", () => {
+            sound.unlock();
+            closeCodexModal();
+            replayStoryByKey(item.key);
+          });
+          row.appendChild(btn);
+        } else {
+          if (item.canBriefing) {
+            const btnB = document.createElement("button");
+            btnB.type = "button";
+            btnB.className = "btn btn-replay";
+            btnB.textContent = "▶ 战前简报";
+            btnB.addEventListener("click", () => {
+              sound.unlock();
+              closeCodexModal();
+              replayStoryByKey(item.key, "briefing");
+            });
+            row.appendChild(btnB);
+          }
+          if (item.canDebriefing) {
+            const btnD = document.createElement("button");
+            btnD.type = "button";
+            btnD.className = "btn btn-primary btn-replay";
+            btnD.textContent = "▶ 战后通讯";
+            btnD.addEventListener("click", () => {
+              sound.unlock();
+              closeCodexModal();
+              replayStoryByKey(item.key, "debriefing");
+            });
+            row.appendChild(btnD);
+          }
+        }
+        card.appendChild(row);
+      }
+      els.codexContent.appendChild(card);
+    }
+
+    const loreHead = document.createElement("div");
+    loreHead.className = "codex-section-header";
+    const loreUnlocked = archive.loreItems.filter((x) => x.unlocked).length;
+    loreHead.innerHTML = `<span>世界观机密档案</span><span>已解密 ${loreUnlocked}/${archive.loreItems.length}</span>`;
+    els.codexContent.appendChild(loreHead);
+
+    for (const lore of archive.loreItems) {
+      const card = document.createElement("div");
+      card.className = `codex-card${lore.unlocked ? "" : " locked"}${lore.isNew ? " is-new" : ""}`;
+      if (!lore.unlocked) {
+        card.innerHTML = `<div class="codex-title"><span><span class="lore-code">${lore.code}</span>??? · 加密档案</span><span class="codex-role">${lore.category}</span></div>
+          <div class="codex-note">解锁条件：${lore.conditionText}</div>`;
+      } else {
+        const paras = lore.paragraphs.map((p) => `<p class="lore-paragraph">${p}</p>`).join("");
+        card.innerHTML = `<div class="codex-title"><span><span class="lore-code">${lore.code}</span>${lore.title}${lore.isNew ? ' <span class="codex-new-tag">新解密</span>' : ""}</span><span class="codex-role">${lore.category}</span></div>${paras}`;
+      }
+      els.codexContent.appendChild(card);
+    }
   }
 }
 
 export function switchCodexTab(tabId) {
   state.codexTab = tabId;
   renderCodexModal();
+  if (tabId === "story" && state.newlyUnlockedStory && state.newlyUnlockedStory.size > 0) {
+    state.newlyUnlockedStory = new Set();
+    updateUI();
+  }
 }
 
 export function openCodexModal() {
@@ -118,6 +221,9 @@ export function openCodexModal() {
   renderCodexModal();
   if (els.codexModal) els.codexModal.classList.remove("hidden");
   state.newlyUnlocked = new Set();
+  if (state.codexTab === "story") {
+    state.newlyUnlockedStory = new Set();
+  }
   updateUI();
 }
 
@@ -140,16 +246,16 @@ export function handleExportSave() {
     let copied = false;
     try { copied = document.execCommand && document.execCommand("copy"); } catch (_) { /* ignore */ }
     if (copied) {
-      setSaveCodeStatus(`已生成并复制存档码（${code.length} 字符）`, "ok");
+      setSaveCodeStatus(`已生成并复制加密存档码（${code.length} 字符）`, "ok");
       showToast("存档码已复制到剪贴板");
     } else {
-      setSaveCodeStatus(`已生成存档码（${code.length} 字符），请长按或 Ctrl+C 复制`, "ok");
+      setSaveCodeStatus(`已生成加密存档码（${code.length} 字符），请长按或 Ctrl+C 复制`, "ok");
       showToast("存档码已生成");
     }
   };
   if (typeof navigator !== "undefined" && navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
     navigator.clipboard.writeText(code).then(() => {
-      setSaveCodeStatus(`已生成并复制存档码（${code.length} 字符）`, "ok");
+      setSaveCodeStatus(`已生成并复制加密存档码（${code.length} 字符）`, "ok");
       showToast("存档码已复制到剪贴板");
     }).catch(copyFallback);
   } else {
@@ -169,7 +275,7 @@ export function handleImportSave() {
   renderCodexModal();
   if (els.stageModal && !els.stageModal.classList.contains("hidden")) buildStageModalCards();
   updateUI();
-  const msg = `已合并导入：★ ${res.totalStars}/${STAGES.length * 3} · 图鉴 ${res.totalSeen}/${Object.keys(ENEMY_DEFS).length}`;
+  const msg = `已合并导入：★ ${res.totalStars}/${STAGES.length * 3} · 图鉴 ${res.totalSeen}/${Object.keys(ENEMY_DEFS).length} · 剧情 ${res.totalStory}/${getTotalStoryCount()}`;
   setSaveCodeStatus(msg, "ok");
   showToast(msg);
 }
@@ -190,8 +296,9 @@ export function handleResetSave() {
   state.resetConfirm = false;
   clearSaveData();
   state.newlyUnlocked = new Set();
+  state.newlyUnlockedStory = new Set();
   if (els.btnResetSave) els.btnResetSave.textContent = "重置图鉴与星级存档";
   renderCodexModal();
   updateUI();
-  showToast("图鉴与星级存档已清空");
+  showToast("图鉴、剧情与星级存档已清空");
 }

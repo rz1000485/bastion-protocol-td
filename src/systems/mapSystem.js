@@ -126,4 +126,5 @@ export function resetGame(mapId) {
   uiHooks.onResetDom();
   uiHooks.onUiUpdate();
   uiHooks.onRender();
+  uiHooks.onStageStoryEnter(targetDef.id);
 }

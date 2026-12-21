@@ -3,6 +3,7 @@ import { state } from "../core/state.js";
 import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
 import { saveData } from "../storage/saveManager.js";
+import { triggerWaveStoryComms } from "./storySystem.js";
 
 export function getStageWaves(stageIndex, totalWaves) {
   const waves = [];
@@ -107,6 +108,7 @@ export function startNextWave(allowEarlyBonus) {
   sound.play("wave");
   const hasBoss = recipe.some((g) => g.type === "titan");
   uiHooks.onToast(hasBoss ? `警报：第 ${state.wave} 波出现泰坦领主！` : `第 ${state.wave} 波开始`);
+  triggerWaveStoryComms(state.mapId, state.wave);
   uiHooks.onUiUpdate();
   return true;
 }

@@ -1,0 +1,322 @@
+.briefing-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+/* In-Battle Non-Blocking Tactical Radio Banner */
+.radio-banner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: min(410px, calc(100% - 24px));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-left: 4px solid var(--radio-accent, #06b6d4);
+  color: #f8fafc;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+.radio-banner.hidden {
+  display: none !important;
+}
+.radio-avatar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: block;
+}
+.radio-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.radio-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.radio-speaker {
+  font-weight: 700;
+  color: var(--radio-accent, #22d3ee);
+  white-space: nowrap;
+}
+.radio-badge {
+  font-size: 12px;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+.radio-signal {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+  margin-left: auto;
+}
+.radio-signal i {
+  width: 2px;
+  background: var(--radio-accent, #22d3ee);
+  border-radius: 1px;
+  animation: radioWave 900ms ease-in-out infinite;
+}
+.radio-signal i:nth-child(1) { height: 4px; animation-delay: 0ms; }
+.radio-signal i:nth-child(2) { height: 9px; animation-delay: 180ms; }
+.radio-signal i:nth-child(3) { height: 6px; animation-delay: 360ms; }
+@keyframes radioWave {
+  0%, 100% { opacity: 0.45; transform: scaleY(0.55); }
+  50% { opacity: 1; transform: scaleY(1); }
+}
+.radio-text {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #e2e8f0;
+  word-break: break-word;
+}
+.radio-close {
+  pointer-events: auto;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: -2px -2px 0 2px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.radio-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+/* Fullscreen Story Theater Modal */
+.story-modal-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 660px;
+  width: 100%;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.52);
+}
+.story-modal-head {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.story-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  letter-spacing: 0.03em;
+}
+.story-modal-head h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.story-banner-wrap {
+  width: 100%;
+  background: #0b131d;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+}
+.story-banner-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 560 / 116;
+  display: block;
+}
+.story-dialogue-box {
+  padding: 16px 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  cursor: pointer;
+  background: var(--surface);
+  min-height: 122px;
+  user-select: none;
+}
+.story-avatar-canvas {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  border: 2px solid var(--story-accent, #f59e0b);
+  display: block;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+.story-dialogue-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.story-speaker-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.story-speaker-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--story-accent, var(--fg));
+}
+.story-speaker-role {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.story-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--fg);
+  min-height: 52px;
+  word-break: break-word;
+}
+.story-footer {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--card);
+}
+.story-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.story-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border);
+  transition: width 160ms ease, background-color 160ms ease;
+}
+.story-dot.active {
+  width: 18px;
+  background: var(--primary);
+}
+.story-hint {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+/* Codex Story & Lore Archive Layout */
+.codex-section-header {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  padding: 6px 2px 2px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.codex-replay-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.btn-replay {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.lore-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-right: 4px;
+}
+.lore-paragraph {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--fg);
+}
+.stage-card-chapter {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .radio-banner {
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+    padding: 6px 8px;
+    gap: 8px;
+  }
+  .radio-avatar {
+    width: 36px;
+    height: 36px;
+  }
+  .story-dialogue-box {
+    padding: 12px;
+    gap: 10px;
+  }
+  .story-avatar-canvas {
+    width: 52px;
+    height: 52px;
+  }
+  .story-text {
+    font-size: 13px;
+  }
+  .story-hint {
+    display: none;
+  }
+}

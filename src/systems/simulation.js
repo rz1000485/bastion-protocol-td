@@ -7,6 +7,7 @@ import { stepWeather } from "./weatherSystem.js";
 import { spawnEnemy, stepEnemies } from "./enemySystem.js";
 import { stepTowers } from "./towerSystem.js";
 import { stepOrbitalStrikes, stepBurnZones, stepProjectiles, stepVfx } from "./combatSystem.js";
+import { evaluateLoreUnlocks } from "./storySystem.js";
 
 export function stepSimulation(rawDt) {
   if (state.paused || state.gameOver) return;
@@ -55,7 +56,11 @@ export function stepSimulation(rawDt) {
       const prevBest = saveData.bestScore[state.mapId] || 0;
       if (state.score > prevBest) saveData.bestScore[state.mapId] = state.score;
       persistSave();
-      uiHooks.onEndOverlay(true, earnedStars);
+      evaluateLoreUnlocks();
+      uiHooks.onStageVictoryStory(state.mapId, earnedStars, () => {
+        uiHooks.onEndOverlay(true, earnedStars);
+        uiHooks.onUiUpdate();
+      });
     } else {
       uiHooks.onToast(`第 ${state.wave} 波肃清，奖励 +${clearBonus}g`);
     }

@@ -46,6 +46,12 @@ export const state = {
   floatTexts: [],
   hoverTile: null,
   newlyUnlocked: new Set(),
+  newlyUnlockedStory: new Set(),
+  runFlags: {
+    weatherRadioShown: false,
+    crystalRadioShown: false,
+    coreLowRadioShown: false
+  },
   codexTab: "enemies",
   resetConfirm: false,
   _resetConfirmTimer: null,
@@ -85,4 +91,9 @@ export function resetRuntimeStateFields(startGold) {
   state.floatTexts = [];
   state.shakeTime = 0;
   state.shakeMag = 0;
+  state.runFlags = {
+    weatherRadioShown: false,
+    crystalRadioShown: false,
+    coreLowRadioShown: false
+  };
 }

@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>铁壁防线 · Bastion Protocol</title>
-  <meta name="description" content="HTML5 八关战役战术塔防：渐进式敌方图鉴、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
+  <meta name="description" content="HTML5 八关战役战术塔防：完整战役剧情、实时战术无线电、渐进式图鉴与档案、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
   <meta property="og:title" content="铁壁防线 · Bastion Protocol" />
-  <meta property="og:description" content="8 大关卡战役塔防 + 遭遇解锁敌方图鉴：微信点开即玩！" />
+  <meta property="og:description" content="8 大关卡战役塔防 + 剧情通讯与机密档案 + 遭遇解锁图鉴：点开即玩！" />
   <link rel="stylesheet" href="./styles/theme.css" />
   <link rel="stylesheet" href="./styles/hud.css" />
   <link rel="stylesheet" href="./styles/battlefield.css" />
   <link rel="stylesheet" href="./styles/modals.css" />
+  <link rel="stylesheet" href="./styles/story.css" />
 </head>
 <body>
   <div class="app-shell">
@@ -34,6 +35,7 @@
             <span class="stars-gold" id="hud-stars">★ 0/24</span>
             <span>▾</span>
           </button>
+          <button id="btn-briefing" type="button" class="btn briefing-trigger" title="快捷键 B">简报</button>
           <button id="btn-codex" type="button" class="btn codex-trigger" title="快捷键 C">
             <span id="codex-count">图鉴 0/8</span>
             <span id="codex-new-dot" class="codex-new-dot hidden">新</span>
@@ -96,6 +98,20 @@
         </noscript>
         <div id="canvas-toast"></div>
 
+        <!-- Non-blocking In-Battle Tactical Radio Banner -->
+        <aside id="radio-banner" class="radio-banner hidden" role="status" aria-live="polite">
+          <canvas id="radio-avatar" class="radio-avatar" width="48" height="48"></canvas>
+          <div class="radio-body">
+            <div class="radio-head">
+              <span id="radio-speaker" class="radio-speaker">雅典娜-7</span>
+              <span id="radio-badge" class="radio-badge">苍穹号战术 AI</span>
+              <span class="radio-signal" aria-hidden="true"><i></i><i></i><i></i></span>
+            </div>
+            <div id="radio-text" class="radio-text"></div>
+          </div>
+          <button id="btn-radio-close" type="button" class="radio-close" aria-label="关闭通讯">×</button>
+        </aside>
+
         <div id="end-overlay" class="overlay hidden">
           <div class="overlay-card">
             <h2 id="end-title">关卡胜利</h2>
@@ -155,6 +171,7 @@
             <div style="margin-bottom:4px;"><strong>战术面板</strong></div>
             选择已部署炮塔可升级至 <strong>Lv.3</strong>、切换瞄准目标或出售返还 <strong>75%</strong>。点击 <strong>晶簇</strong> 可标记集火（仅战斗波次中攻击），踩上 <strong>增幅台</strong> 伤害 +25% / 射程 +15%。
             <div class="kbd-row">
+              <span><kbd>B</kbd> 简报</span>
               <span><kbd>Q</kbd> 轰炸</span>
               <span><kbd>U</kbd> 升级</span>
               <span><kbd>S</kbd> 出售</span>
@@ -192,7 +209,7 @@
         <span class="legend-item">金框=增幅台(+25%攻/+15%距)</span>
         <span class="legend-item">晶簇=点击集火夺金(仅战中攻击)</span>
         <span class="legend-item">旋涡=量子跃迁门</span>
-        <span class="legend-item">点击顶部「图鉴 (C)」查看已遭遇敌方详细数据</span>
+        <span class="legend-item">顶部「简报 (B)」重看剧情 · 「图鉴 (C)」查看敌情与机密档案</span>
       </section>
     </main>
   </div>
@@ -217,7 +234,7 @@
       <div class="stage-modal-head">
         <div>
           <h2 id="codex-modal-title">战术图鉴（快捷键 C）</h2>
-          <div class="stage-modal-meta">敌方情报将在首次遭遇后自动解锁并实时统计歼灭数（打开弹窗自动暂停）</div>
+          <div class="stage-modal-meta">敌方情报与剧情机密档案随战斗进度自动解锁（打开弹窗自动暂停）</div>
         </div>
         <button id="btn-close-codex" type="button" class="btn">关闭</button>
       </div>
@@ -225,18 +242,49 @@
         <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/8)</button>
         <button id="codex-tab-terrain" type="button" class="codex-tab">地形与机关</button>
         <button id="codex-tab-towers" type="button" class="codex-tab">我方武装</button>
+        <button id="codex-tab-story" type="button" class="codex-tab">剧情档案 (0/20)</button>
       </div>
       <div id="codex-content" class="codex-grid"></div>
       <div class="codex-footer">
         <div class="save-code-row">
-          <input id="save-code-input" type="text" class="save-code-input" placeholder="粘贴加密存档码（BP2-...）" autocomplete="off" spellcheck="false" aria-label="存档码">
+          <input id="save-code-input" type="text" class="save-code-input" placeholder="粘贴加密存档码" autocomplete="off" spellcheck="false" aria-label="存档码">
           <button id="btn-export-save" type="button" class="btn">导出存档码</button>
           <button id="btn-import-save" type="button" class="btn btn-primary">导入合并</button>
         </div>
         <div class="save-code-meta">
-          <span id="save-code-status" class="codex-footer-hint">本地自动存档；导出码已加盐混淆（含星级、最高分、图鉴与击杀数，不含战斗中途）</span>
+          <span id="save-code-status" class="codex-footer-hint">本地自动存档；加密存档码含星级、最高分、图鉴、剧情与击杀数（不含战斗中途）</span>
           <button id="btn-reset-save" type="button" class="btn btn-sell">重置图鉴与星级存档</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Story Theater Modal -->
+  <div id="story-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="story-title">
+    <div class="story-modal-card">
+      <div class="story-modal-head">
+        <div>
+          <div id="story-tag" class="story-tag">战术通讯</div>
+          <h2 id="story-title">序章 · 铁壁协议启动</h2>
+        </div>
+        <button id="btn-story-skip" type="button" class="btn">跳过剧情</button>
+      </div>
+      <div class="story-banner-wrap">
+        <canvas id="story-banner-canvas" class="story-banner-canvas" width="560" height="116"></canvas>
+      </div>
+      <div id="story-dialogue-box" class="story-dialogue-box" role="button" tabindex="0" aria-label="点击继续对话">
+        <canvas id="story-avatar-canvas" class="story-avatar-canvas" width="64" height="64"></canvas>
+        <div class="story-dialogue-body">
+          <div class="story-speaker-line">
+            <span id="story-speaker-name" class="story-speaker-name">林澈</span>
+            <span id="story-speaker-role" class="story-speaker-role">铁壁总参谋长</span>
+          </div>
+          <p id="story-text" class="story-text"></p>
+        </div>
+      </div>
+      <div class="story-footer">
+        <div id="story-progress" class="story-progress"></div>
+        <button id="btn-story-next" type="button" class="btn btn-primary">继续 →</button>
       </div>
     </div>
   </div>

@@ -5,7 +5,13 @@ export const uiHooks = {
   onCodexRefresh: () => {},
   onMapLoaded: (_mapId) => {},
   onResetDom: () => {},
-  onRender: () => {}
+  onRender: () => {},
+  onRadio: (_comm) => {},
+  onStageStoryEnter: (_mapId) => {},
+  onStageVictoryStory: (_mapId, earnedStars, done) => {
+    if (typeof done === "function") done();
+    else uiHooks.onEndOverlay(true, earnedStars);
+  }
 };
 
 export function registerUiHooks(partial) {
