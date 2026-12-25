@@ -359,6 +359,45 @@ export function renderStoryBannerArt(canvas, artType, stageDef = null) {
     ctx.fillStyle = "rgba(167, 243, 208, 0.85)";
     ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText("SECTOR SECURED // UPLINK STABLE", 14, 20);
+  } else if (artType === "void_seal") {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#09071a");
+    bg.addColorStop(0.5, "#1e1236");
+    bg.addColorStop(1, "#0d1a2d");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Void stars
+    ctx.fillStyle = "rgba(233, 213, 255, 0.5)";
+    for (let i = 0; i < 32; i++) {
+      const px = (i * 83 + 23) % W;
+      const py = (i * 47 + 9) % H;
+      ctx.fillRect(px, py, i % 5 === 0 ? 2 : 1.2, i % 5 === 0 ? 2 : 1.2);
+    }
+
+    // Collapsing singularity core
+    const coreGlow = ctx.createRadialGradient(W * 0.5, H * 0.54, 4, W * 0.5, H * 0.54, 110);
+    coreGlow.addColorStop(0, "rgba(232, 121, 249, 0.92)");
+    coreGlow.addColorStop(0.35, "rgba(168, 85, 247, 0.45)");
+    coreGlow.addColorStop(1, "rgba(15, 23, 42, 0)");
+    ctx.fillStyle = coreGlow;
+    ctx.fillRect(0, 0, W, H);
+
+    // Bastion containment rings
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.54, 134, 28, -0.14, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.82)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.54, 134, 28, 0.14, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#09071a";
+    ctx.strokeStyle = "#f0abfc";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(W * 0.5, H * 0.54, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "rgba(243, 232, 255, 0.9)";
+    ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("VOID THRONE // SINGULARITY SEALED", 14, 20);
   } else {
     // omega_dawn
     const bg = ctx.createLinearGradient(0, 0, W, H);

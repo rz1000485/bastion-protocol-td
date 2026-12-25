@@ -75,6 +75,52 @@ export const STAGES = [
     boosts: [[9, 4], [7, 6]],
     crystals: [[7, 4, true], [10, 5, true], [4, 3, false], [11, 4, false], [11, 6, false]],
     obstacles: [[0, 4], [10, 1], [15, 4], [15, 8]]
+  },
+  {
+    id: "stage9", index: 8, code: "9", name: "绯红前滩", difficulty: 4, waves: 15, startGold: 360,
+    biome: "rift", weather: "none", tag: "裂隙远征 · 相位潜行者登场",
+    paths: [
+      [[0, 2], [6, 2], [6, 6], [11, 6], [11, 3], [15, 3]],
+      [[0, 7], [4, 7], [4, 4], [9, 4], [9, 8], [13, 8], [13, 3], [15, 3]]
+    ],
+    boosts: [[5, 5], [10, 5]],
+    crystals: [[7, 3, true], [12, 5, true], [8, 5, false], [3, 5, false]],
+    obstacles: [[2, 4], [2, 5], [8, 1], [14, 7]]
+  },
+  {
+    id: "stage10", index: 9, code: "10", name: "相位回廊", difficulty: 4, waves: 16, startGold: 380,
+    biome: "void", weather: "none", tag: "双跃迁回廊 · 裂隙督军登场",
+    paths: [
+      [[0, 1], [5, 1], [5, 4], [10, 8, "teleport"], [14, 8], [14, 5], [9, 5]],
+      [[0, 8], [5, 8], [5, 6], [10, 2, "teleport"], [14, 2], [14, 5], [9, 5]]
+    ],
+    boosts: [[3, 4], [11, 4]],
+    crystals: [[11, 6, true], [7, 5, true], [3, 6, false], [12, 3, false]],
+    obstacles: [[2, 3], [2, 7], [7, 2], [7, 8]]
+  },
+  {
+    id: "stage11", index: 10, code: "11", name: "熵流熔炉", difficulty: 5, waves: 17, startGold: 400,
+    biome: "rift", weather: "voidstorm", tag: "三路合围 · 虚空乱流天气",
+    paths: [
+      [[0, 1], [6, 1], [6, 3], [11, 3], [11, 5], [15, 5]],
+      [[0, 5], [4, 5], [4, 7], [8, 7], [8, 5], [15, 5]],
+      [[0, 9], [10, 9], [10, 7], [13, 7], [13, 5], [15, 5]]
+    ],
+    boosts: [[9, 4], [12, 6]],
+    crystals: [[6, 5, true], [10, 4, true], [5, 2, false], [9, 6, false], [12, 3, false]],
+    obstacles: [[2, 3], [2, 7], [14, 2], [14, 8]]
+  },
+  {
+    id: "stage12", index: 11, code: "12", name: "母巢王座", difficulty: 5, waves: 18, startGold: 430,
+    biome: "void", weather: "voidstorm", tag: "终焉深渊 · 三路双跃迁决战",
+    paths: [
+      [[0, 1], [6, 1], [6, 3], [13, 2, "teleport"], [13, 7], [10, 7], [10, 5], [8, 5]],
+      [[0, 8], [5, 8], [5, 7], [2, 2, "teleport"], [2, 5], [6, 5], [6, 6], [8, 6], [8, 5]],
+      [[15, 1], [9, 1], [9, 3], [8, 3], [8, 5]]
+    ],
+    boosts: [[7, 4], [9, 6], [11, 4]],
+    crystals: [[7, 5, true], [11, 6, true], [4, 3, true], [4, 6, false], [11, 2, false]],
+    obstacles: [[0, 4], [7, 1], [15, 5], [8, 8]]
   }
 ];
 

@@ -63,5 +63,18 @@ export const TOWER_DEFS = {
       a: { key: "a", id: "annihilator", name: "歼星死光炮", short: "歼星", cost: 420, dmg: 520, rate: 1.85, range: 470, armorIgnore: 1.0, beamW: 24, giantSlayer: 0.25, summary: "520伤宽光束 · 首领/护盾+25%", desc: "24px 超宽穿透死光，对泰坦领主与护盾单位额外造成 +25% 真实伤害" },
       b: { key: "b", id: "hyper", name: "速射磁轨阵", short: "速射", cost: 390, dmg: 275, rate: 0.98, range: 420, armorIgnore: 1.0, beamW: 16, summary: "0.98s 极速充能连发磁轨", desc: "双电容交替充能，射击间隔大幅缩短至 0.98s，高频贯穿整条战线" }
     }
+  },
+  prism: {
+    id: "prism", name: "光棱聚焦塔", cost: 195, color: "#a855f7", darkColor: "#7e22ce",
+    perk: "无视 75%–85% 护甲 · 锁定同目标伤害递增(最高+60%) · 破除相位潜行",
+    levels: [
+      { dmg: 38, rate: 0.36, range: 210, armorIgnore: 0.75, rampStep: 0.12, rampMax: 0.48, exposeDur: 2.5, upgCost: 145 },
+      { dmg: 60, rate: 0.33, range: 235, armorIgnore: 0.80, rampStep: 0.14, rampMax: 0.56, exposeDur: 3.0, upgCost: 210 },
+      { dmg: 92, rate: 0.30, range: 260, armorIgnore: 0.85, rampStep: 0.15, rampMax: 0.60, exposeDur: 3.5 }
+    ],
+    specs: {
+      a: { key: "a", id: "singularity", name: "虚空奇点束", short: "奇点", cost: 380, dmg: 128, rate: 0.28, range: 295, armorIgnore: 1.0, rampStep: 0.20, rampMax: 1.00, exposeDur: 4.5, shieldMult: 2.4, summary: "真伤 · 锁定叠伤最高+100%", desc: "转化为纯粹虚空真伤（对盾2.4×），持续锁定同一目标最高叠加 +100% 聚焦伤害并破隐 4.5s" },
+      b: { key: "b", id: "refraction", name: "棱镜折射阵", short: "折射", cost: 360, dmg: 105, rate: 0.30, range: 275, armorIgnore: 0.85, rampStep: 0.15, rampMax: 0.60, exposeDur: 4.0, refractCount: 2, refractRatio: 0.55, refractRange: 135, summary: "主束折射 2 道 55% 副光束", desc: "命中主目标后向周围 135px 内额外折射 2 道次级光棱束（各造成 55% 伤害并同步破隐）" }
+    }
   }
 };

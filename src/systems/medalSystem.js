@@ -21,9 +21,9 @@ function isMedalEarned(medalId, campaignVictory) {
     case "medal_flawless":
       return STAGES.some((s) => (saveData.stars[s.id] || 0) >= 3);
     case "medal_campaign_clear":
-      return STAGES.every((s) => (saveData.stars[s.id] || 0) >= 1);
+      return STAGES.slice(0, 8).every((s) => (saveData.stars[s.id] || 0) >= 1);
     case "medal_all_stars":
-      return getTotalStars() >= STAGES.length * 3;
+      return getTotalStars() >= 24;
     case "medal_crystal_baron":
       return campaignVictory && state.crystals.length === 0;
     case "medal_spec_squad":
@@ -42,6 +42,10 @@ function isMedalEarned(medalId, campaignVictory) {
       return getMaxEndlessWave() >= 20;
     case "medal_endless_30":
       return getMaxEndlessWave() >= 30;
+    case "medal_rift_conqueror":
+      return STAGES.every((s) => (saveData.stars[s.id] || 0) >= 1);
+    case "medal_supreme_marshal":
+      return getTotalStars() >= STAGES.length * 3;
     default:
       return false;
   }

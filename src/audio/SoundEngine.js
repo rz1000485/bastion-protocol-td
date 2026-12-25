@@ -79,6 +79,7 @@ export class SoundEngine {
       case "boom":     if (this.canPlay("boom", 110))    this.noise(0.24, 420, 0.09); break;
       case "tesla":    if (this.canPlay("tesla", 110))   this.tone(1100, 380, 0.11, "sawtooth", 0.032); break;
       case "railgun":  if (this.canPlay("railgun", 180)) { this.tone(920, 140, 0.24, "sawtooth", 0.055); this.noise(0.18, 1200, 0.05); } break;
+      case "prism":    if (this.canPlay("prism", 95))    this.tone(1240, 1680, 0.09, "sine", 0.032); break;
       case "build":    if (this.canPlay("build", 60))    this.tone(330, 520, 0.08, "triangle", 0.06); break;
       case "upgrade":  if (this.canPlay("upgrade", 80))  { this.tone(440, 660, 0.10, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(660, 880, 0.12, "triangle", 0.05), 70); } break;
       case "sell":     if (this.canPlay("sell", 80))     this.tone(520, 290, 0.12, "sine", 0.05); break;

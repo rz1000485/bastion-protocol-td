@@ -294,8 +294,15 @@ export function render() {
   for (const b of state.beams) {
     const a = b.life / b.maxLife;
     ctx.lineCap = "round";
-    const outer = b.spec === "a" ? `rgba(245, 158, 11, ${a * 0.78})` : b.spec === "b" ? `rgba(6, 182, 212, ${a * 0.75})` : `rgba(16, 185, 129, ${a * 0.7})`;
-    const inner = b.spec === "a" ? `rgba(254, 243, 199, ${a})` : b.spec === "b" ? `rgba(236, 254, 255, ${a})` : `rgba(236, 253, 245, ${a})`;
+    let outer;
+    let inner;
+    if (b.kind === "prism") {
+      outer = b.spec === "a" ? `rgba(217, 119, 6, ${a * 0.82})` : b.spec === "b" ? `rgba(56, 189, 248, ${a * 0.80})` : `rgba(168, 85, 247, ${a * 0.82})`;
+      inner = b.spec === "a" ? `rgba(254, 243, 199, ${a})` : b.spec === "b" ? `rgba(240, 249, 255, ${a})` : `rgba(250, 245, 255, ${a})`;
+    } else {
+      outer = b.spec === "a" ? `rgba(245, 158, 11, ${a * 0.78})` : b.spec === "b" ? `rgba(6, 182, 212, ${a * 0.75})` : `rgba(16, 185, 129, ${a * 0.7})`;
+      inner = b.spec === "a" ? `rgba(254, 243, 199, ${a})` : b.spec === "b" ? `rgba(236, 254, 255, ${a})` : `rgba(236, 253, 245, ${a})`;
+    }
     ctx.strokeStyle = outer; ctx.lineWidth = b.width * a;
     ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
     ctx.strokeStyle = inner; ctx.lineWidth = b.width * 0.35 * a;
@@ -341,6 +348,15 @@ export function render() {
         ctx.lineTo(f.x + 16, f.y - 34);
         ctx.stroke();
       }
+    }
+  } else if (state.weatherType === "voidstorm") {
+    if (state.weatherActive) {
+      ctx.fillStyle = "rgba(168, 85, 247, 0.09)";
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    }
+    ctx.fillStyle = state.weatherActive ? "rgba(216, 180, 254, 0.82)" : "rgba(192, 132, 252, 0.38)";
+    for (const f of state.weatherFlakes) {
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
     }
   }
 

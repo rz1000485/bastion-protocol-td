@@ -185,6 +185,41 @@ function drawMedalIcon(ctx, icon, color) {
       ctx.stroke();
       break;
     }
+    case "prism": {
+      ctx.beginPath();
+      ctx.moveTo(0, -10);
+      ctx.lineTo(8, 2);
+      ctx.lineTo(0, 9);
+      ctx.lineTo(-8, 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -6);
+      ctx.lineTo(0, 5);
+      ctx.moveTo(-11, -3);
+      ctx.lineTo(-4, 0);
+      ctx.moveTo(4, 0);
+      ctx.lineTo(11, -3);
+      ctx.moveTo(8, 6);
+      ctx.lineTo(11, 8);
+      ctx.stroke();
+      break;
+    }
+    case "singularity": {
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10.5, 4.2, -0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10.5, 4.2, 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    }
     default: {
       // omega
       ctx.beginPath();

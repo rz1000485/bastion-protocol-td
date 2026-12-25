@@ -47,6 +47,10 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
     shredTimer: 0,
     stunTimer: 0,
     healTimer: typeId === "mender" ? 1.8 : 0,
+    phaseCooldown: typeId === "phantom" ? 2.2 : 0,
+    phaseTimer: 0,
+    exposeTimer: 0,
+    auraTimer: typeId === "harbinger" ? 2.2 : 0,
     hitFlash: 0,
     dead: false
   };
@@ -72,11 +76,14 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
     ? TOWER_DEFS[srcType].specs[sourceTower.spec]
     : null;
   let dmg = rawDmg;
+  if (enemy.phaseTimer > 0 && armorIgnore < 1 && srcType !== "prism") {
+    dmg *= 0.45;
+  }
   if (specDef) {
     if (specDef.execBonus && enemy.maxHp > 0 && enemy.hp / enemy.maxHp <= 0.4) {
       dmg *= (1 + specDef.execBonus);
     }
-    if (specDef.giantSlayer && (enemy.type === "titan" || enemy.maxShield > 0)) {
+    if (specDef.giantSlayer && (enemy.type === "titan" || enemy.type === "harbinger" || enemy.maxShield > 0)) {
       dmg *= (1 + specDef.giantSlayer);
     }
   }
@@ -106,7 +113,7 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
     saveData.enemyKills[enemy.type] = (saveData.enemyKills[enemy.type] || 0) + 1;
     persistSave();
     evaluateMedals();
-    state.score += enemy.reward * (enemy.type === "titan" ? 10 : 4);
+    state.score += enemy.reward * (enemy.type === "titan" ? 10 : enemy.type === "harbinger" ? 6 : 4);
     if (sourceTower) sourceTower.kills += 1;
     sound.play("kill");
     addParticles(enemy.x, enemy.y, enemy.color, enemy.type === "titan" ? 26 : 9, enemy.type === "titan" ? 160 : 95, enemy.type === "titan" ? 4.5 : 3);
@@ -122,7 +129,9 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
 }
 
 export function stepEnemies(dt) {
-  const ionSpeedBoost = state.weatherActive && state.weatherType === "ionstorm" ? 1.10 : 1.0;
+  const weatherSpeedBoost = state.weatherActive
+    ? (state.weatherType === "ionstorm" ? 1.10 : state.weatherType === "voidstorm" ? 1.08 : 1.0)
+    : 1.0;
   for (let i = state.enemies.length - 1; i >= 0; i--) {
     const e = state.enemies[i];
     if (e.dead) { state.enemies.splice(i, 1); continue; }
@@ -131,6 +140,43 @@ export function stepEnemies(dt) {
     if (e.brittleTimer > 0) { e.brittleTimer -= dt; if (e.brittleTimer <= 0) e.brittlePct = 0; }
     if (e.shredTimer > 0) { e.shredTimer -= dt; if (e.shredTimer <= 0) e.shredAmount = 0; }
     if (e.stunTimer > 0) e.stunTimer -= dt;
+    if (e.exposeTimer > 0) e.exposeTimer = Math.max(0, e.exposeTimer - dt);
+    if (e.phaseTimer > 0) e.phaseTimer = Math.max(0, e.phaseTimer - dt);
+
+    if (state.weatherActive && state.weatherType === "voidstorm" && e.hp < e.maxHp) {
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.025 * dt);
+    }
+
+    // Phantom Phase Cloak
+    if (e.type === "phantom" && e.phaseTimer <= 0 && e.exposeTimer <= 0) {
+      e.phaseCooldown -= dt;
+      if (e.phaseCooldown <= 0) {
+        e.phaseTimer = 1.6;
+        e.phaseCooldown = 3.6;
+        addParticles(e.x, e.y, "#c084fc", 6, 70, 2.2);
+      }
+    }
+
+    // Harbinger Shield & Cleanse Aura
+    if (e.type === "harbinger") {
+      e.auraTimer -= dt;
+      if (e.auraTimer <= 0) {
+        e.auraTimer = 2.6;
+        state.pulses.push({ x: e.x, y: e.y, radius: 12, maxRadius: 100, color: "#ec4899", life: 0.42, maxLife: 0.42 });
+        const aSq = 100 * 100;
+        for (const ally of state.enemies) {
+          if (ally.dead) continue;
+          if (distSq(e.x, e.y, ally.x, ally.y) <= aSq) {
+            const boost = Math.round(ally.maxHp * 0.14);
+            const cap = Math.max(ally.maxShield, Math.round(ally.maxHp * 0.28));
+            ally.shield = Math.min(cap, ally.shield + boost);
+            ally.maxShield = Math.max(ally.maxShield, ally.shield);
+            if (ally.slowTimer > 0) ally.slowTimer = Math.max(0, ally.slowTimer - 0.8);
+            if (ally.shredTimer > 0) ally.shredTimer = Math.max(0, ally.shredTimer - 0.8);
+          }
+        }
+      }
+    }
 
     // Shielder Regen
     if (e.maxShield > 0 && e.shield < e.maxShield) {
@@ -156,7 +202,8 @@ export function stepEnemies(dt) {
 
     if (e.stunTimer <= 0) {
       const pts = state.pathsPx[e.pathIndex];
-      let remain = e.speed * ionSpeedBoost * (1 - e.slowPct) * dt;
+      const phaseBoost = e.phaseTimer > 0 ? (e.slowTimer > 0 ? 1.10 : 1.20) : 1.0;
+      let remain = e.speed * weatherSpeedBoost * phaseBoost * (1 - e.slowPct) * dt;
       while (remain > 0 && e.segIndex < pts.length - 1) {
         const targetPt = pts[e.segIndex + 1];
         if (targetPt.teleport) {

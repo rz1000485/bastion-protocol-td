@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC } from "../src/config/constants.js";
+import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC, SAVE_SCHEMA_V4_MAGIC } from "../src/config/constants.js";
 import { STAGES } from "../src/data/stages.js";
 import { TOWER_DEFS } from "../src/data/towers.js";
 import { ENEMY_DEFS } from "../src/data/enemies.js";
@@ -10,6 +10,7 @@ import {
   CHARACTERS,
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
+  FINALE_SCENE,
   STAGE_STORIES,
   EVENT_RADIOS,
   LORE_ARCHIVES
@@ -50,6 +51,7 @@ import {
   markBriefingSeen,
   markDebriefingSeen,
   markEpilogueSeen,
+  markFinaleSeen,
   formatStoryLineText,
   getStoryArchiveData
 } from "../src/systems/storySystem.js";
@@ -61,7 +63,7 @@ import { getTowerNextLevelStats, getTowerSpecPreviewStats, fireTower, specialize
 import { stepProjectiles, triggerOverdrive } from "../src/systems/combatSystem.js";
 import { prepareHiDPICanvas } from "../src/render/canvasUtils.js";
 import { renderMedalEmblem } from "../src/render/medalRenderer.js";
-import { renderCharacterAvatar } from "../src/render/characterAvatarRenderer.js";
+import { renderCharacterAvatar, renderStoryBannerArt } from "../src/render/characterAvatarRenderer.js";
 import { els } from "../src/ui/dom.js";
 import { handleGlobalKeyDown } from "../src/ui/input.js";
 
@@ -71,7 +73,9 @@ describe("Map & Stage Generation", () => {
     resetGame("stage1");
   });
 
-  it("builds valid 16x10 grids for all 8 stages with boosts, crystals, and portals on stages 6 & 8", () => {
+  it("builds valid collision-free 16x10 grids for all 12 stages with portals on stages 6, 8, 10 & 12", () => {
+    assert.equal(STAGES.length, 12);
+    const portalStages = new Set(["stage6", "stage8", "stage10", "stage12"]);
     for (const stage of STAGES) {
       const built = buildMapGrid(stage);
       assert.equal(built.grid.length, ROWS);
@@ -80,9 +84,10 @@ describe("Map & Stage Generation", () => {
       }
       assert.ok(built.pathsPx.length >= 1);
       assert.ok(built.spawnTiles.length === stage.paths.length);
-      assert.ok(built.boostTiles.length >= 1);
-      assert.ok(built.crystals.length >= 2);
-      if (stage.id === "stage6" || stage.id === "stage8") {
+      assert.equal(built.boostTiles.length, stage.boosts.length, `${stage.id} lost boost tiles due to path overlap`);
+      assert.equal(built.crystals.length, stage.crystals.length, `${stage.id} lost crystals due to path overlap`);
+      assert.equal(built.obstacles.length, stage.obstacles.length, `${stage.id} lost obstacles due to path overlap`);
+      if (portalStages.has(stage.id)) {
         assert.equal(built.portals.length, 2, `${stage.id} should have 2 teleport portals`);
       } else {
         assert.equal(built.portals.length, 0, `${stage.id} should have 0 teleport portals`);
@@ -256,7 +261,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     resetGame("stage1");
   });
 
-  it("validates integrity of all scripts, speakers, event radios, and 10 lore archives", () => {
+  it("validates integrity of all scripts, speakers, event radios, and 14 lore archives", () => {
     const validSpeakers = new Set(Object.keys(CHARACTERS));
     const checkScene = (scene, label) => {
       assert.ok(scene && scene.id && scene.title && Array.isArray(scene.lines) && scene.lines.length >= 2, label);
@@ -268,6 +273,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
 
     checkScene(PROLOGUE_SCENE, "prologue");
     checkScene(EPILOGUE_SCENE, "epilogue");
+    checkScene(FINALE_SCENE, "finale");
     for (const s of STAGES) {
       const st = STAGE_STORIES[s.id];
       assert.ok(st, `missing story for ${s.id}`);
@@ -285,9 +291,10 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     }
     assert.ok(validSpeakers.has(EVENT_RADIOS.weather.blizzard.speaker));
     assert.ok(validSpeakers.has(EVENT_RADIOS.weather.ionstorm.speaker));
+    assert.ok(validSpeakers.has(EVENT_RADIOS.weather.voidstorm.speaker));
     assert.ok(validSpeakers.has(EVENT_RADIOS.goldenCrystal.speaker));
     assert.ok(validSpeakers.has(EVENT_RADIOS.coreLow.speaker));
-    assert.equal(LORE_ARCHIVES.length, 10);
+    assert.equal(LORE_ARCHIVES.length, 14);
     for (const item of LORE_ARCHIVES) {
       assert.ok(item.id && item.code && item.title && item.paragraphs.length >= 1);
     }
@@ -295,7 +302,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
 
   it("unlocks lore archives from prologue, stage clears, and star thresholds", () => {
     assert.equal(getUnlockedStoryCount(), 0);
-    assert.equal(getTotalStoryCount(), 20);
+    assert.equal(getTotalStoryCount(), 29);
 
     markPrologueSeen();
     assert.equal(saveData.story.unlockedLore.lore_protocol, true);
@@ -312,15 +319,17 @@ describe("Story & Lore Progression + Radio Triggers", () => {
 
     saveData.stars = { stage1: 3, stage2: 3, stage3: 3, stage4: 3, stage5: 3, stage8: 2 };
     markEpilogueSeen();
+    markFinaleSeen();
     assert.equal(saveData.story.unlockedLore.lore_commanders, true);
     assert.equal(saveData.story.unlockedLore.lore_omega_truth, true);
+    assert.equal(saveData.story.finaleSeen, true);
 
     saveData.enemyKills.scout = 17;
     assert.equal(formatStoryLineText("星级:{totalStars}/击杀:{totalKills}"), "星级:17/击杀:17");
 
     const archive = getStoryArchiveData();
-    assert.equal(archive.theaterItems.length, 10);
-    assert.equal(archive.loreItems.length, 10);
+    assert.equal(archive.theaterItems.length, 15);
+    assert.equal(archive.loreItems.length, 14);
   });
 
   it("fires real-time radio hooks for waves, first enemy, weather, golden crystal, and low core with anti-spam", () => {
@@ -569,7 +578,7 @@ describe("Bug Fixes, Balance, HiDPI & Modal Isolation", () => {
     assert.equal(shredTarget.shredAmount, 0);
   });
 
-  it("ensures mid-boss wave EHP exceeds preceding normal wave on stages 2 through 8", () => {
+  it("ensures mid-boss wave EHP exceeds preceding normal wave on stages 2 through 12", () => {
     for (const s of STAGES) {
       if (s.index < 1) continue;
       state.stageIndex = s.index;
@@ -1011,15 +1020,17 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
     assert.equal(saveData.medals.medal_flawless, true);
     assert.equal(saveData.medals.medal_campaign_clear, true);
     assert.equal(saveData.medals.medal_all_stars, true);
+    assert.equal(saveData.medals.medal_rift_conqueror, true);
+    assert.equal(saveData.medals.medal_supreme_marshal, true);
     assert.equal(saveData.medals.medal_codex_hunter, true);
     assert.equal(saveData.medals.medal_slayer_500, true);
-    assert.equal(getTotalMedalCount(), 12);
-    assert.ok(getUnlockedMedalCount() >= 6);
+    assert.equal(getTotalMedalCount(), 14);
+    assert.ok(getUnlockedMedalCount() >= 8);
   });
 
   it("imports legacy 0xB3 save codes with implied medals and round-trips 0xB4 endless waves & challenge medals", () => {
-    // 1. Legacy 0xB3 import
-    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    // 1. Legacy 0xB3 import (8 stages, 8 enemies)
+    saveData.stars = Object.fromEntries(STAGES.slice(0, 8).map((s) => [s.id, 3]));
     saveData.enemyKills = { scout: 588, titan: 12 };
     const legacyV3 = encodeSaveCode({ schemaMagic: SAVE_SCHEMA_V3_MAGIC });
 
@@ -1031,12 +1042,13 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
     assert.equal(saveData.medals.medal_campaign_clear, true);
     assert.equal(saveData.medals.medal_all_stars, true);
     assert.equal(saveData.medals.medal_slayer_500, true);
+    assert.equal(!!saveData.medals.medal_rift_conqueror, false);
 
-    // 2. Active 0xB4 round-trip & merge
+    // 2. Legacy 0xB4 round-trip & merge (8 stages, 8 enemies + medals + endless waves)
     clearSaveData();
     recordEndlessWave("stage6", 24);
     saveData.medals = { medal_minimalist: true, medal_silent_sky: true };
-    const v4Code = encodeSaveCode();
+    const v4Code = encodeSaveCode({ schemaMagic: SAVE_SCHEMA_V4_MAGIC });
 
     clearSaveData();
     recordEndlessWave("stage1", 21);
@@ -1052,7 +1064,7 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
     assert.equal(resV4.maxEndlessWave, 24);
   });
 
-  it("renders all 12 HiDPI medal emblems cleanly in both locked and unlocked states", () => {
+  it("renders all 14 HiDPI medal emblems cleanly in both locked and unlocked states", () => {
     const prevWindow = globalThis.window;
     globalThis.window = { devicePixelRatio: 2 };
     try {
@@ -1075,5 +1087,187 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
       if (prevWindow === undefined) delete globalThis.window;
       else globalThis.window = prevWindow;
     }
+  });
+});
+
+describe("Phase 4: Act II Rift Expedition, Prism Tower, New Enemies & SaveCode v5", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage9");
+    state.gold = 20000;
+    registerUiHooks({ onRadio: () => {}, onToast: () => {}, onUiUpdate: () => {}, onCodexRefresh: () => {}, onEndOverlay: () => {} });
+  });
+
+  it("ramps Prism focus damage on the same target, resets on switch, and applies Singularity & Refraction specializations", () => {
+    const p1 = placeTower("prism", 0, 0);
+    assert.ok(p1);
+    const e1 = spawnEnemy("bastion", 0, 1, { segIndex: 0, x: p1.x + 60, y: p1.y, progress: 10 });
+    e1.hp = 5000;
+    e1.phaseTimer = 1.5;
+    const pStats = getTowerStats(p1);
+
+    fireTower(p1, e1, pStats);
+    assert.equal(p1.focusStacks, 0);
+    assert.equal(e1.phaseTimer, 0);
+    assert.ok(e1.exposeTimer >= 2.5);
+    const hit1 = 5000 - e1.hp;
+
+    e1.hp = 5000;
+    fireTower(p1, e1, pStats);
+    assert.equal(p1.focusStacks, 1);
+    const hit2 = 5000 - e1.hp;
+    assert.ok(hit2 > hit1, `expected ramped hit2 (${hit2}) > hit1 (${hit1})`);
+
+    // Target switch resets focus stacks
+    const e2 = spawnEnemy("walker", 0, 1, { segIndex: 0, x: p1.x + 70, y: p1.y, progress: 5 });
+    e2.hp = 5000;
+    fireTower(p1, e2, pStats);
+    assert.equal(p1.focusStacks, 0);
+
+    // Branch A: Singularity (true damage, 2.4x shield, +100% ramp cap)
+    upgradeTower(p1.id); upgradeTower(p1.id);
+    specializeTower(p1.id, "a");
+    const sStats = getTowerStats(p1);
+    assert.equal(sStats.armorIgnore, 1.0);
+    assert.equal(sStats.rampMax, 1.0);
+    const sh = spawnEnemy("shielder", 0, 1, { segIndex: 0, x: p1.x + 80, y: p1.y, progress: 2 });
+    sh.shield = 1000; sh.maxShield = 1000;
+    fireTower(p1, sh, sStats);
+    assert.ok(Math.abs((1000 - sh.shield) - sStats.dmg * 2.4) < 0.01);
+
+    // Branch B: Refraction (hits 2 secondary enemies within 135px)
+    const p2 = placeTower("prism", 1, 0);
+    upgradeTower(p2.id); upgradeTower(p2.id);
+    specializeTower(p2.id, "b");
+    state.enemies = [];
+    const main = spawnEnemy("walker", 0, 1, { segIndex: 0, x: p2.x + 60, y: p2.y, progress: 10 });
+    const sub1 = spawnEnemy("phantom", 0, 1, { segIndex: 0, x: p2.x + 110, y: p2.y, progress: 9 });
+    const sub2 = spawnEnemy("phantom", 0, 1, { segIndex: 0, x: p2.x + 60, y: p2.y + 80, progress: 8 });
+    const far  = spawnEnemy("walker", 0, 1, { segIndex: 0, x: p2.x + 300, y: p2.y, progress: 7 });
+    main.hp = 5000; sub1.hp = 5000; sub2.hp = 5000; far.hp = 5000;
+    sub1.phaseTimer = 1.4; sub2.phaseTimer = 1.4;
+    state.beams = [];
+    fireTower(p2, main, getTowerStats(p2));
+    assert.equal(state.beams.length, 3);
+    assert.ok(main.hp < 5000);
+    assert.ok(sub1.hp < 5000 || sub1.shield < sub1.maxShield);
+    assert.ok(sub2.hp < 5000 || sub2.shield < sub2.maxShield);
+    assert.equal(sub1.phaseTimer, 0);
+    assert.equal(sub2.phaseTimer, 0);
+    assert.equal(far.hp, 5000);
+  });
+
+  it("applies Phantom cloak evasion/suppression and Harbinger shield + cleanse aura", () => {
+    // Phantom periodic cloak & 55% evasion vs physical damage, ignored by true damage & prism
+    const ph = spawnEnemy("phantom", 0, 1, { segIndex: 0, x: 100, y: 120, progress: 1 });
+    ph.shield = 0; ph.maxShield = 0;
+    ph.phaseCooldown = 0.05;
+    stepEnemies(0.1);
+    assert.ok(ph.phaseTimer > 1.0);
+
+    ph.hp = 1000;
+    const evaded = damageEnemy(ph, 100, 0, { type: "vulcan", kills: 0 });
+    // 100 * 0.45 - 2 armor = 43
+    assert.equal(evaded, 43);
+
+    ph.hp = 1000;
+    const trueHit = damageEnemy(ph, 100, 1.0, { type: "railgun", kills: 0 });
+    assert.equal(trueHit, 100);
+
+    ph.hp = 1000;
+    const prismHit = damageEnemy(ph, 100, 0.75, { type: "prism", kills: 0 });
+    // 100 - 2 * 0.25 = 99.5 (no cloak evasion for prism)
+    assert.equal(prismHit, 99.5);
+
+    // Expose timer prevents phantom from re-entering cloak
+    ph.phaseTimer = 0;
+    ph.phaseCooldown = 0.01;
+    ph.exposeTimer = 2.0;
+    stepEnemies(0.1);
+    assert.equal(ph.phaseTimer, 0);
+
+    // Harbinger aura grants shield and trims slow/shred timers on nearby allies
+    state.enemies = [];
+    const hb = spawnEnemy("harbinger", 0, 1, { segIndex: 0, x: 200, y: 200, progress: 5 });
+    const ally = spawnEnemy("bastion", 0, 1, { segIndex: 0, x: 240, y: 200, progress: 4 });
+    ally.slowTimer = 2.0;
+    ally.shredTimer = 2.0;
+    hb.auraTimer = 0.05;
+    stepEnemies(0.1);
+    assert.ok(ally.shield > 0);
+    assert.ok(ally.slowTimer <= 1.2);
+    assert.ok(ally.shredTimer <= 1.2);
+  });
+
+  it("applies voidstorm weather buffs to prism/railgun and enemy regen, plus void_seal banner art", () => {
+    resetGame("stage11");
+    state.gold = 5000;
+    const prism = placeTower("prism", 0, 0);
+    const rail = placeTower("railgun", 1, 0);
+    state.weatherActive = true;
+
+    const pSt = getTowerStats(prism);
+    const rSt = getTowerStats(rail);
+    assert.equal(pSt.dmg, Math.round(TOWER_DEFS.prism.levels[0].dmg * 1.25));
+    assert.equal(pSt.rate, +(TOWER_DEFS.prism.levels[0].rate * 0.80).toFixed(3));
+    assert.equal(rSt.dmg, Math.round(TOWER_DEFS.railgun.levels[0].dmg * 1.25));
+    assert.equal(rSt.rate, +(TOWER_DEFS.railgun.levels[0].rate * 0.80).toFixed(3));
+
+    const injured = spawnEnemy("bastion", 0, 1, { segIndex: 0, x: 100, y: 100, progress: 1 });
+    injured.hp = 100;
+    injured.maxHp = 1000;
+    stepEnemies(1.0);
+    assert.equal(injured.hp, 125);
+
+    const grad = { addColorStop() {} };
+    const noop = () => {};
+    const ctx = {
+      setTransform: noop, clearRect: noop, save: noop, restore: noop,
+      fillRect: noop, beginPath: noop, arc: noop, ellipse: noop, fill: noop,
+      stroke: noop, fillText: noop,
+      createLinearGradient: () => grad, createRadialGradient: () => grad
+    };
+    const banner = { width: 560, height: 116, dataset: {}, getContext: () => ctx };
+    renderStoryBannerArt(banner, "void_seal", null);
+  });
+
+  it("round-trips 0xB5 save codes across all 12 stages, 10 enemies, 14 lore items, 14 medals, and finaleSeen", () => {
+    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    saveData.bestScore = { stage1: 4200, stage9: 18500, stage12: 39200 };
+    saveData.endlessBestWave = { stage10: 27, stage12: 34 };
+    saveData.seenEnemies = Object.fromEntries(Object.keys(ENEMY_DEFS).map((id) => [id, true]));
+    saveData.enemyKills = { scout: 600, phantom: 44, harbinger: 19, titan: 15 };
+    saveData.medals = { medal_rift_conqueror: true, medal_supreme_marshal: true, medal_minimalist: true };
+    saveData.story = {
+      prologueSeen: true,
+      epilogueSeen: true,
+      finaleSeen: true,
+      seenBriefings: { stage9: true, stage12: true },
+      seenDebriefings: { stage10: true, stage12: true },
+      unlockedLore: { lore_prism_tech: true, lore_eternal_bastion: true }
+    };
+
+    const code = encodeSaveCode();
+    clearSaveData();
+    const res = importSaveCode(code);
+    assert.equal(res.ok, true);
+    assert.equal(getTotalStars(), 36);
+    assert.equal(saveData.stars.stage9, 3);
+    assert.equal(saveData.stars.stage12, 3);
+    assert.equal(saveData.bestScore.stage9, 18500);
+    assert.equal(saveData.bestScore.stage12, 39200);
+    assert.equal(saveData.endlessBestWave.stage10, 27);
+    assert.equal(saveData.endlessBestWave.stage12, 34);
+    assert.equal(saveData.seenEnemies.phantom, true);
+    assert.equal(saveData.seenEnemies.harbinger, true);
+    assert.equal(saveData.enemyKills.phantom, 44);
+    assert.equal(saveData.enemyKills.harbinger, 19);
+    assert.equal(saveData.story.finaleSeen, true);
+    assert.equal(saveData.story.seenBriefings.stage12, true);
+    assert.equal(saveData.story.unlockedLore.lore_prism_tech, true);
+    assert.equal(saveData.story.unlockedLore.lore_eternal_bastion, true);
+    assert.equal(saveData.medals.medal_rift_conqueror, true);
+    assert.equal(saveData.medals.medal_supreme_marshal, true);
+    assert.equal(saveData.medals.medal_endless_30, true);
   });
 });

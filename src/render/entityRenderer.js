@@ -98,6 +98,32 @@ export function drawTowerSprite(ctxOrTower, towerOrAlpha = 1, maybeAlpha = 1) {
     ctx.fillRect(2 + recoilShift, 2.7, 25, 3.8);
     ctx.fillStyle = "#a7f3d0"; ctx.fillRect(6 + recoilShift, -1.6, 17, 3.2);
     ctx.fillStyle = def.color; ctx.beginPath(); ctx.arc(-3 + recoilShift * 0.4, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+  } else if (tower.type === "prism") {
+    ctx.rotate(tower.angle);
+    const focusBoost = Math.min(1, (tower.focusStacks || 0) / 5);
+    ctx.fillStyle = "#2e1065";
+    ctx.beginPath();
+    ctx.moveTo(14 + recoilShift, 0);
+    ctx.lineTo(2 + recoilShift, -11);
+    ctx.lineTo(-12 + recoilShift, -7);
+    ctx.lineTo(-12 + recoilShift, 7);
+    ctx.lineTo(2 + recoilShift, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = def.color;
+    ctx.fillRect(4 + recoilShift, -9, 13, 3.2);
+    ctx.fillRect(4 + recoilShift, 5.8, 13, 3.2);
+    ctx.beginPath();
+    ctx.moveTo(13 + recoilShift, 0);
+    ctx.lineTo(2 + recoilShift, -6.5);
+    ctx.lineTo(-7 + recoilShift, 0);
+    ctx.lineTo(2 + recoilShift, 6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#e9d5ff";
+    ctx.beginPath();
+    ctx.arc(3 + recoilShift * 0.4, 0, 3.4 + focusBoost * 1.4, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }
@@ -121,9 +147,24 @@ export function drawEnemy(ctxOrEnemy, maybeEnemy) {
     ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.arc(0, 0, e.radius + 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
+  if (e.phaseTimer > 0) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(192, 132, 252, 0.9)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, e.radius + 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+  if (e.exposeTimer > 0) {
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, e.radius + 3, 0, Math.PI * 2); ctx.stroke();
+  }
   ctx.fillStyle = palette.shadow;
   ctx.beginPath(); ctx.ellipse(0, e.radius * 0.5, e.radius * 0.9, e.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill();
 
+  if (e.phaseTimer > 0) ctx.globalAlpha = 0.48;
   ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.color;
   ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.6;
   if (e.type === "scout") {
@@ -159,6 +200,39 @@ export function drawEnemy(ctxOrEnemy, maybeEnemy) {
     ctx.beginPath(); ctx.arc(0, 0, e.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#fef08a";
     ctx.beginPath(); ctx.arc(-4.5, -2.5, 3.8, 0, Math.PI * 2); ctx.arc(4.5, 2.5, 3.8, 0, Math.PI * 2); ctx.fill();
+  } else if (e.type === "phantom") {
+    ctx.rotate(e.angle);
+    ctx.beginPath();
+    ctx.moveTo(e.radius + 4, 0);
+    ctx.lineTo(-e.radius * 0.4, -e.radius * 0.95);
+    ctx.lineTo(-e.radius, -e.radius * 0.25);
+    ctx.lineTo(-e.radius * 0.35, 0);
+    ctx.lineTo(-e.radius, e.radius * 0.25);
+    ctx.lineTo(-e.radius * 0.4, e.radius * 0.95);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f3e8ff";
+    ctx.beginPath(); ctx.arc(2, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+  } else if (e.type === "harbinger") {
+    ctx.rotate(e.angle);
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const px = Math.cos(a) * e.radius;
+      const py = Math.sin(a) * e.radius;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#f472b6";
+    ctx.stroke();
+    ctx.strokeStyle = "#fbcfe8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-4, -8); ctx.lineTo(4, 0); ctx.lineTo(-4, 8);
+    ctx.moveTo(3, -6); ctx.lineTo(9, 0); ctx.lineTo(3, 6);
+    ctx.stroke();
   } else if (e.type === "titan") {
     ctx.rotate(e.angle);
     drawRoundedRect(ctx, -e.radius, -e.radius * 0.88, e.radius * 2, e.radius * 1.76, 6); ctx.fill();
@@ -167,7 +241,7 @@ export function drawEnemy(ctxOrEnemy, maybeEnemy) {
   }
   ctx.restore();
 
-  const barW = e.type === "titan" ? 44 : Math.max(24, e.radius * 1.9);
+  const barW = e.type === "titan" ? 44 : e.type === "harbinger" ? 36 : Math.max(24, e.radius * 1.9);
   const barH = e.type === "titan" ? 5 : 4;
   const bx = e.x - barW / 2;
   const by = e.y - e.radius - 10;

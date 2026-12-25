@@ -50,6 +50,38 @@ export function renderEnemyPortrait(pCanvas, typeId, unlocked) {
   } else if (typeId === "splitter") {
     pctx.beginPath(); pctx.arc(0, 0, r, 0, Math.PI * 2); pctx.fill(); pctx.stroke();
     if (unlocked) { pctx.fillStyle = "#fef08a"; pctx.beginPath(); pctx.arc(-5, -3, 4.5, 0, Math.PI * 2); pctx.arc(5, 3, 4.5, 0, Math.PI * 2); pctx.fill(); }
+  } else if (typeId === "phantom") {
+    pctx.beginPath();
+    pctx.moveTo(r + 4, 0);
+    pctx.lineTo(-r * 0.4, -r * 0.95);
+    pctx.lineTo(-r, -r * 0.25);
+    pctx.lineTo(-r * 0.35, 0);
+    pctx.lineTo(-r, r * 0.25);
+    pctx.lineTo(-r * 0.4, r * 0.95);
+    pctx.closePath();
+    pctx.fill(); pctx.stroke();
+    if (unlocked) { pctx.fillStyle = "#f3e8ff"; pctx.beginPath(); pctx.arc(2, 0, 4, 0, Math.PI * 2); pctx.fill(); }
+  } else if (typeId === "harbinger") {
+    pctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + Math.PI / 8;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) pctx.moveTo(px, py); else pctx.lineTo(px, py);
+    }
+    pctx.closePath();
+    pctx.fill();
+    pctx.lineWidth = 2.4;
+    pctx.strokeStyle = unlocked ? "#f472b6" : "#475569";
+    pctx.stroke();
+    if (unlocked) {
+      pctx.strokeStyle = "#fbcfe8";
+      pctx.lineWidth = 2;
+      pctx.beginPath();
+      pctx.moveTo(-4, -8); pctx.lineTo(4, 0); pctx.lineTo(-4, 8);
+      pctx.moveTo(3, -6); pctx.lineTo(9, 0); pctx.lineTo(3, 6);
+      pctx.stroke();
+    }
   } else if (typeId === "titan") {
     pctx.fillRect(-r, -r * 0.84, r * 2, r * 1.68);
     pctx.lineWidth = 2.8; pctx.strokeStyle = unlocked ? "#facc15" : "#475569";

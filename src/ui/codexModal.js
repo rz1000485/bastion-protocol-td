@@ -192,7 +192,7 @@ export function renderCodexModal() {
       } else {
         const row = document.createElement("div");
         row.className = "codex-replay-row";
-        if (item.key === "prologue" || item.key === "epilogue") {
+        if (item.key === "prologue" || item.key === "epilogue" || item.key === "finale") {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn btn-primary btn-replay";

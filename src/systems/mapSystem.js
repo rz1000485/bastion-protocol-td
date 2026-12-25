@@ -114,7 +114,7 @@ export function loadMap(mapId) {
   state.portals = built.portals;
   state.weatherType = def.weather || "none";
   state.weatherActive = false;
-  state.weatherTimer = state.weatherType === "blizzard" ? 14 : state.weatherType === "ionstorm" ? 12 : 999;
+  state.weatherTimer = state.weatherType === "blizzard" ? 14 : state.weatherType === "ionstorm" ? 12 : state.weatherType === "voidstorm" ? 13 : 999;
   state.weatherFlakes = initWeatherFlakes(state.weatherType);
   uiHooks.onMapLoaded(def.id);
 }

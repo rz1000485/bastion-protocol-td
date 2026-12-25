@@ -34,6 +34,8 @@ export function placeTower(typeId, gx, gy) {
     level: 1,
     spec: null,
     pulseCount: 0,
+    focusTargetId: null,
+    focusStacks: 0,
     invested: def.cost,
     boosted,
     targetMode: "first",
@@ -78,6 +80,11 @@ export function getTowerStats(tower, levelOverride = tower.level, specOverride =
     } else if (state.weatherType === "ionstorm") {
       if (tower.type === "tesla" || tower.type === "railgun") {
         rate = +(rate * 0.76).toFixed(3);
+      }
+    } else if (state.weatherType === "voidstorm") {
+      if (tower.type === "prism" || tower.type === "railgun") {
+        dmg = Math.round(dmg * 1.25);
+        rate = +(rate * 0.80).toFixed(3);
       }
     }
   }
@@ -352,6 +359,62 @@ export function fireTower(tower, target, stats) {
       }
     }
     addShake(0.08, 2.5);
+  } else if (tower.type === "prism") {
+    sound.play("prism");
+    const tKey = isCry ? `cry_${target.crystal.id}` : `en_${target.id}`;
+    if (tower.focusTargetId === tKey) {
+      tower.focusStacks = Math.min(12, (tower.focusStacks || 0) + 1);
+    } else {
+      tower.focusTargetId = tKey;
+      tower.focusStacks = 0;
+    }
+    const rampMult = 1 + Math.min(stats.rampMax || 0.6, tower.focusStacks * (stats.rampStep || 0.15));
+    const finalDmg = Math.round(stats.dmg * rampMult);
+    state.beams.push({
+      x1: tower.x,
+      y1: tower.y,
+      x2: tx,
+      y2: ty,
+      width: 6 + Math.min(6, tower.focusStacks * 1.1),
+      life: 0.16,
+      maxLife: 0.16,
+      kind: "prism",
+      spec: tower.spec || null
+    });
+    if (isCry) {
+      damageCrystal(target.crystal, finalDmg, tower);
+    } else {
+      target.phaseTimer = 0;
+      target.exposeTimer = Math.max(target.exposeTimer || 0, stats.exposeDur || 3.0);
+      damageEnemy(target, finalDmg, stats.armorIgnore ?? 0.75, tower);
+      if (stats.refractCount > 0) {
+        const refRangeSq = (stats.refractRange || 135) * (stats.refractRange || 135);
+        const candidates = state.enemies
+          .filter((e) => !e.dead && e.id !== target.id)
+          .map((e) => ({ e, d2: distSq(tx, ty, e.x, e.y) }))
+          .filter((it) => it.d2 <= refRangeSq)
+          .sort((a, b) => a.d2 - b.d2)
+          .slice(0, stats.refractCount);
+        const refDmg = Math.round(finalDmg * (stats.refractRatio || 0.55));
+        for (const { e: sub } of candidates) {
+          sub.phaseTimer = 0;
+          sub.exposeTimer = Math.max(sub.exposeTimer || 0, stats.exposeDur || 3.0);
+          damageEnemy(sub, refDmg, stats.armorIgnore ?? 0.85, tower);
+          state.beams.push({
+            x1: tx,
+            y1: ty,
+            x2: sub.x,
+            y2: sub.y,
+            width: 4.5,
+            life: 0.16,
+            maxLife: 0.16,
+            kind: "prism",
+            spec: tower.spec || null
+          });
+        }
+      }
+    }
+    addParticles(tx, ty, "#e9d5ff", 4, 80, 2.0);
   }
 }
 

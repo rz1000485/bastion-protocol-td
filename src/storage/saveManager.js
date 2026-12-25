@@ -8,6 +8,7 @@ function createEmptyStorySave() {
   return {
     prologueSeen: false,
     epilogueSeen: false,
+    finaleSeen: false,
     seenBriefings: {},
     seenDebriefings: {},
     unlockedLore: {}
@@ -30,6 +31,7 @@ export function ensureStorySaveShape() {
   }
   saveData.story.prologueSeen = !!saveData.story.prologueSeen;
   saveData.story.epilogueSeen = !!saveData.story.epilogueSeen;
+  saveData.story.finaleSeen = !!saveData.story.finaleSeen;
   if (!saveData.story.seenBriefings || typeof saveData.story.seenBriefings !== "object") {
     saveData.story.seenBriefings = {};
   }
@@ -69,6 +71,7 @@ export function loadSave() {
           saveData.story = {
             prologueSeen: !!st.prologueSeen,
             epilogueSeen: !!st.epilogueSeen,
+            finaleSeen: !!st.finaleSeen,
             seenBriefings: st.seenBriefings && typeof st.seenBriefings === "object" ? st.seenBriefings : {},
             seenDebriefings: st.seenDebriefings && typeof st.seenDebriefings === "object" ? st.seenDebriefings : {},
             unlockedLore: st.unlockedLore && typeof st.unlockedLore === "object" ? st.unlockedLore : {}
@@ -151,12 +154,13 @@ export function getUnlockedStoryCount() {
     }
   }
   if (st.epilogueSeen) theater += 1;
+  if (st.finaleSeen) theater += 1;
   const lore = LORE_ARCHIVES.filter((item) => !!st.unlockedLore[item.id]).length;
   return theater + lore;
 }
 
 export function getTotalStoryCount() {
-  return 2 + STAGES.length + LORE_ARCHIVES.length;
+  return 3 + STAGES.length + LORE_ARCHIVES.length;
 }
 
 export function getUnlockedMedalCount() {

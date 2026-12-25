@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>铁壁防线 · Bastion Protocol</title>
-  <meta name="description" content="HTML5 八关战役战术塔防：完整战役剧情、实时战术无线电、渐进式图鉴与档案、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
+  <meta name="description" content="HTML5 十二关两幕战役战术塔防：完整战役剧情、实时战术无线电、渐进式图鉴与档案、6 大防卫塔与双分支专精、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
   <meta property="og:title" content="铁壁防线 · Bastion Protocol" />
-  <meta property="og:description" content="8 大关卡战役塔防 + 剧情通讯与机密档案 + 遭遇解锁图鉴：点开即玩！" />
+  <meta property="og:description" content="12 大关卡两幕战役塔防 + 6 座可专精防卫塔 + 剧情通讯与机密档案 + 14 枚战术勋章：点开即玩！" />
   <link rel="stylesheet" href="./styles/theme.css" />
   <link rel="stylesheet" href="./styles/hud.css" />
   <link rel="stylesheet" href="./styles/battlefield.css" />
@@ -29,15 +29,19 @@
             <option value="stage6">第 6 关：量子裂隙</option>
             <option value="stage7">第 7 关：雷暴前线</option>
             <option value="stage8">第 8 关：终焉星环</option>
+            <option value="stage9">第 9 关：绯红前滩</option>
+            <option value="stage10">第 10 关：相位回廊</option>
+            <option value="stage11">第 11 关：熵流熔炉</option>
+            <option value="stage12">第 12 关：母巢王座</option>
           </select>
           <button id="btn-stage-modal" type="button" class="btn stage-trigger">
             <span id="stage-btn-label">战役选关 · 第 1 关</span>
-            <span class="stars-gold" id="hud-stars">★ 0/24</span>
+            <span class="stars-gold" id="hud-stars">★ 0/36</span>
             <span>▾</span>
           </button>
           <button id="btn-briefing" type="button" class="btn briefing-trigger" title="快捷键 B">简报</button>
           <button id="btn-codex" type="button" class="btn codex-trigger" title="快捷键 C">
-            <span id="codex-count">图鉴 0/8</span>
+            <span id="codex-count">图鉴 0/10</span>
             <span id="codex-new-dot" class="codex-new-dot hidden">新</span>
           </button>
           <span id="weather-badge" class="weather-badge hidden">天气正常</span>
@@ -136,7 +140,7 @@
       <section class="bottom-grid">
         <div class="panel box">
           <div class="box-head">
-            <h2>防御塔部署（快捷键 1–5）</h2>
+            <h2>防御塔部署（快捷键 1–6）</h2>
             <span id="build-hint" class="build-hint">点击空地/增幅台建造，点击晶簇标记集火</span>
           </div>
           <div class="tower-strip">
@@ -164,6 +168,11 @@
               <div class="tower-card-top"><span>5 苍穹电磁炮</span><span class="dot" style="background:#10b981"></span></div>
               <div class="tower-cost" style="color:#059669">220 金</div>
               <div class="tower-desc">超远穿透 · 破盾</div>
+            </button>
+            <button id="tower-select-prism" data-tower="prism" type="button" class="tower-card">
+              <div class="tower-card-top"><span>6 光棱聚焦塔</span><span class="dot" style="background:#a855f7"></span></div>
+              <div class="tower-cost" style="color:#9333ea">195 金</div>
+              <div class="tower-desc">聚焦递增 · 破隐</div>
             </button>
           </div>
         </div>
@@ -232,8 +241,8 @@
     <div class="stage-modal-card">
       <div class="stage-modal-head">
         <div>
-          <h2 id="stage-modal-title">战役选关 · 8 大战术防区</h2>
-          <div class="stage-modal-meta">全部关卡均可直接挑战 · 满分守城 3★ / 残血≥12 为 2★ / 通关 1★ · 总进度：<span id="modal-total-stars" class="stars-gold">★ 0/24</span></div>
+          <h2 id="stage-modal-title">战役选关 · 12 大战术防区</h2>
+          <div class="stage-modal-meta">全部关卡均可直接挑战 · 满分守城 3★ / 残血≥12 为 2★ / 通关 1★ · 总进度：<span id="modal-total-stars" class="stars-gold">★ 0/36</span></div>
         </div>
         <button id="btn-close-stage-modal" type="button" class="btn">关闭</button>
       </div>
@@ -252,11 +261,11 @@
         <button id="btn-close-codex" type="button" class="btn">关闭</button>
       </div>
       <div class="codex-tabs">
-        <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/8)</button>
+        <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/10)</button>
         <button id="codex-tab-terrain" type="button" class="codex-tab">地形与机关</button>
         <button id="codex-tab-towers" type="button" class="codex-tab">我方武装</button>
-        <button id="codex-tab-medals" type="button" class="codex-tab">战术勋章 (0/12)</button>
-        <button id="codex-tab-story" type="button" class="codex-tab">剧情档案 (0/20)</button>
+        <button id="codex-tab-medals" type="button" class="codex-tab">战术勋章 (0/14)</button>
+        <button id="codex-tab-story" type="button" class="codex-tab">剧情档案 (0/29)</button>
       </div>
       <div id="codex-content" class="codex-grid"></div>
       <div class="codex-footer">

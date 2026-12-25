@@ -126,6 +126,7 @@ export function handleGlobalKeyDown(e) {
   else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
   else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
   else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
+  else if (k === "6") { state.selectedBuild = "prism"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
   else if (k === "q") {
     if (state.orbitalCd <= 0 && !state.gameOver) {
       state.orbitalMode = !state.orbitalMode;

@@ -3,6 +3,7 @@ import {
   CHARACTERS,
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
+  FINALE_SCENE,
   STAGE_STORIES,
   EVENT_RADIOS,
   LORE_ARCHIVES
@@ -82,6 +83,14 @@ export function markDebriefingSeen(stageId) {
 export function markEpilogueSeen() {
   const st = ensureStorySaveShape();
   st.epilogueSeen = true;
+  persistSave();
+  evaluateLoreUnlocks();
+  uiHooks.onUiUpdate();
+}
+
+export function markFinaleSeen() {
+  const st = ensureStorySaveShape();
+  st.finaleSeen = true;
   persistSave();
   evaluateLoreUnlocks();
   uiHooks.onUiUpdate();
@@ -171,16 +180,27 @@ export function getStoryArchiveData() {
       canDebriefing: hasDebriefing,
       hint: `进入第 ${s.code} 关解锁战前简报，通关解锁战后通讯`
     });
+    if (s.id === "stage8") {
+      theaterItems.push({
+        key: "epilogue",
+        title: EPILOGUE_SCENE.title,
+        badge: "第一幕终章",
+        unlocked: !!st.epilogueSeen,
+        canBriefing: false,
+        canDebriefing: false,
+        hint: "通关第 8 关「终焉星环」后解锁"
+      });
+    }
   }
 
   theaterItems.push({
-    key: "epilogue",
-    title: EPILOGUE_SCENE.title,
-    badge: "终章",
-    unlocked: !!st.epilogueSeen,
+    key: "finale",
+    title: FINALE_SCENE.title,
+    badge: "大终章",
+    unlocked: !!st.finaleSeen,
     canBriefing: false,
     canDebriefing: false,
-    hint: "通关第 8 关「终焉星环」后解锁"
+    hint: "通关第 12 关「母巢王座」后解锁"
   });
 
   const loreItems = LORE_ARCHIVES.map((item) => ({

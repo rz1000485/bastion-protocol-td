@@ -38,5 +38,15 @@ export const BIOME_PALETTES = {
     name: "赤金要塞",
     dark:  { groundA: "#241d1c", groundB: "#2b2220", pathOuter: "#140e0d", pathInner: "#33221c", pathDash: "rgba(234, 179, 8, 0.42)", obstacleFill: "#40302b", obstacleTop: "#594138", obstacleStroke: "#1a110f" },
     light: { groundA: "#e8ded8", groundB: "#dfd2ca", pathOuter: "#ab8f80", pathInner: "#cab1a2", pathDash: "rgba(254, 243, 199, 0.72)", obstacleFill: "#997d6f", obstacleTop: "#b99d8f", obstacleStroke: "#715a4f" }
+  },
+  rift: {
+    name: "绯红裂谷",
+    dark:  { groundA: "#241722", groundB: "#2b1b29", pathOuter: "#130a12", pathInner: "#371d33", pathDash: "rgba(232, 121, 249, 0.40)", obstacleFill: "#43253e", obstacleTop: "#5b3355", obstacleStroke: "#1a0d18" },
+    light: { groundA: "#eadce8", groundB: "#e1cfe0", pathOuter: "#a685a3", pathInner: "#c6abc4", pathDash: "rgba(253, 244, 255, 0.72)", obstacleFill: "#987996", obstacleTop: "#b89bb6", obstacleStroke: "#70546e" }
+  },
+  void: {
+    name: "虚空王座",
+    dark:  { groundA: "#161928", groundB: "#1b1f32", pathOuter: "#0b0d17", pathInner: "#19223c", pathDash: "rgba(168, 85, 247, 0.44)", obstacleFill: "#282f4c", obstacleTop: "#384369", obstacleStroke: "#0e111f" },
+    light: { groundA: "#dde0ee", groundB: "#d1d5e8", pathOuter: "#8991b3", pathInner: "#b0b7d4", pathDash: "rgba(243, 232, 255, 0.74)", obstacleFill: "#7c84a6", obstacleTop: "#9ea6c4", obstacleStroke: "#596182" }
   }
 };

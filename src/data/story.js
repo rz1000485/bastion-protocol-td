@@ -85,6 +85,32 @@ export const EPILOGUE_SCENE = {
   ]
 };
 
+export const FINALE_SCENE = {
+  id: "finale",
+  archiveKey: "finale",
+  tag: "星历 2185 · 虚空王座奇点封印",
+  title: "大终章 · 裂隙永封 · 苍穹凯歌",
+  sceneArt: "void_seal",
+  lines: [
+    {
+      speaker: "hive",
+      text: "……王座……坍缩……高维……锚点……已断……人类……守望者……你们……改写了……既定终局……"
+    },
+    {
+      speaker: "aura",
+      text: "虚空奇点已完成双重星环封印，裂隙辐射归零！两幕战役总计归档：累计夺得 {totalStars} 颗战术评价星，累计歼灭蚀星单位 {totalKills} 只。"
+    },
+    {
+      speaker: "reyes",
+      text: "光棱聚焦塔的折射数据和虚空乱流采样全部传回母舰了……我们不仅守住了奥米茄-7，还把人类的星际航标推进了一整个纪元！"
+    },
+    {
+      speaker: "lin",
+      text: "十二大防区全线肃清，第一幕与第二幕远征圆满收官。敬礼，守望者——铁壁防线因你而成为群星之间永不坠落的灯塔！"
+    }
+  ]
+};
+
 export const STAGE_STORIES = {
   stage1: {
     stageId: "stage1",
@@ -353,6 +379,140 @@ export const STAGE_STORIES = {
       8: { speaker: "hive", text: "……两尊……巨像……降临……见证……终结……" },
       16: { speaker: "aura", text: "最后第 16 波！终焉星环全力运转——挡下这一波，我们就彻底胜利了！" }
     }
+  },
+  stage9: {
+    stageId: "stage9",
+    chapter: "第九章 · 裂隙远征",
+    location: "绯红裂谷前滩 · 坐标 R-01",
+    briefing: {
+      id: "briefing_stage9",
+      stageId: "stage9",
+      tag: "第九章 · 裂隙远征 · 战前简报",
+      title: "第 9 关 · 绯红前滩",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "lin", text: "我们已穿过终焉星环背面的深红裂缝，进入第二幕「裂隙远征」。前滩双路交错，必须在敌人合流之前建立纵深。" },
+        { speaker: "aura", text: "高危警告：侦测到全新敌军——「相位潜行者」。它们会周期性进入潜行态，移速加快并闪避 55% 的非真伤火力！" },
+        { speaker: "reyes", text: "正好赶上新武器列装！按 6 键部署「光棱聚焦塔」——光棱束不仅对同一目标越烧越痛，还能直接破除并封锁潜行！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage9",
+      stageId: "stage9",
+      tag: "第九章 · 战后通讯",
+      title: "绯红前滩 · 滩头锚定",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "reyes", text: "光棱聚焦塔在裂隙介质中的穿透表现远超预期，破隐回波已写入全军火控库。" },
+        { speaker: "aura", text: "前方空间折跃读数剧增，我们即将进入虚空回廊。" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "裂隙远征正式打响！留意双路中段的黄金增幅台位置。" },
+      8: { speaker: "reyes", text: "相位潜行者混编来袭，记得架设光棱聚焦塔封锁它们的潜行闪烁！" },
+      15: { speaker: "aura", text: "前滩终波警报！双泰坦掩护潜行群突击，保持光棱锁定高威胁目标！" }
+    }
+  },
+  stage10: {
+    stageId: "stage10",
+    chapter: "第十章 · 相位回廊",
+    location: "虚空回廊跃迁中枢 · 坐标 R-04",
+    briefing: {
+      id: "briefing_stage10",
+      stageId: "stage10",
+      tag: "第十章 · 相位回廊 · 战前简报",
+      title: "第 10 关 · 相位回廊",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "aura", text: "警告：回廊内部存在 A、B 两组高频量子跃迁门，敌军将从上下双侧直扑中央核心。" },
+        { speaker: "hive", text: "……凡人……踏入……虚空……便再无……归途……" },
+        { speaker: "reyes", text: "扫描到重装统领单位「裂隙督军」！它们每隔 2.6 秒释放相位脉冲，为周围友军充能护盾并缩短减速与削甲时间！" },
+        { speaker: "lin", text: "把高伤磁暴、电磁炮和光棱奇点束调成「最强」，第一时间点杀裂隙督军！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage10",
+      stageId: "stage10",
+      tag: "第十章 · 战后通讯",
+      title: "相位回廊 · 通道贯通",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "aura", text: "回廊跃迁锚点已被我方锁定，母巢核心的能量源就在前方的熵流熔炉。" },
+        { speaker: "reyes", text: "监测显示那里的空间辐射极不稳定，可能会出现全新的「虚空乱流」天气！" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "双跃迁回廊开战！核心左侧和右侧出口都是必争咽喉。" },
+      8: { speaker: "hive", text: "……督军……护佑……你们的……火网……注定崩解……" },
+      16: { speaker: "aura", text: "第 16 波终局压上！裂隙督军与双泰坦同步推进，全军超频准备！" }
+    }
+  },
+  stage11: {
+    stageId: "stage11",
+    chapter: "第十一章 · 熵流熔炉",
+    location: "星核熵流熔炉区 · 坐标 R-08",
+    briefing: {
+      id: "briefing_stage11",
+      stageId: "stage11",
+      tag: "第十一章 · 熵流熔炉 · 战前简报",
+      title: "第 11 关 · 熵流熔炉",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "lin", text: "三路重压合围！熔炉防区是母巢王座前的最后屏障，每一条路线都不可掉以轻心。" },
+        { speaker: "reyes", text: "「虚空乱流」每 13 秒爆发一次（持续 4 秒）：期间光棱聚焦塔与苍穹电磁炮伤害 +25%、冷却缩短 20%！" },
+        { speaker: "aura", text: "但乱流也会活化敌军——移速提升 +8% 且每秒再生 2.5% 生命。务必在乱流窗口集火秒杀残血单位！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage11",
+      stageId: "stage11",
+      tag: "第十一章 · 战后通讯",
+      title: "熵流熔炉 · 王座现身",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "aura", text: "熵流防火墙已崩溃，前方就是整座蚀星网络的能量中枢——「母巢王座」。" },
+        { speaker: "lin", text: "所有人检查弹药与电容，最后一战将决定两个星域的命运！" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "三路齐发！优先守住东部汇流段与中央增幅台。" },
+      9: { speaker: "aura", text: "中期警报：三尊泰坦领主借虚空乱流推进，立即开启全军超频与光棱集火！" },
+      17: { speaker: "reyes", text: "熔炉最终波！撑过这 17 波，母巢王座就在眼前！" }
+    }
+  },
+  stage12: {
+    stageId: "stage12",
+    chapter: "第十二章 · 终焉深渊",
+    location: "蚀星母巢王座 · 坐标 VOID-0",
+    briefing: {
+      id: "briefing_stage12",
+      stageId: "stage12",
+      tag: "第十二章 · 终焉深渊 · 战前简报",
+      title: "第 12 关 · 母巢王座",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "hive", text: "……止步于此……守望者……这是……群星尽头的……寂静王座……" },
+        { speaker: "lin", text: "这是整场战役的终极决战！三路敌军将配合双量子跃迁门与虚空乱流，从左右与后方同时扑向王座核心！" },
+        { speaker: "reyes", text: "核心周围有三座固定增幅台与三颗金色晶簇，足够撑起光棱、电磁炮、磁暴与冰霜的终极矩阵！" },
+        { speaker: "aura", text: "苍穹号已锁定奇点封印频段。挡下全部 18 波攻势，彻底闭合高维裂隙！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage12",
+      stageId: "stage12",
+      tag: "第十二章 · 凯旋捷报",
+      title: "母巢王座 · 奇点锁死",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "aura", text: "虚空王座全部守卫单位已歼灭，奇点封印阵完成最终充能。" },
+        { speaker: "lin", text: "我们做到了……接通全星域频道，迎接铁壁防线的大终章！" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "终极远征开战！注意右侧第三战线的短途奇袭！" },
+      9: { speaker: "hive", text: "……三尊巨像……与……督军……碾碎……最后的防线……" },
+      18: { speaker: "aura", text: "第 18 波大决战！四尊泰坦领主倾巢而出——挡下这一波，封印永成！" }
+    }
   }
 };
 
@@ -365,11 +525,14 @@ export const EVENT_RADIOS = {
     mender: { speaker: "reyes", text: "发现「纳米母体」：它会定期释放绿色维修脉冲！把高伤塔设为「最强」优先点杀它。" },
     shielder: { speaker: "reyes", text: "高能护盾警告！「护盾先锋」脱战会回盾，电弧磁暴塔与电磁炮对其造成 2.2× 破盾伤害！" },
     splitter: { speaker: "aura", text: "警惕「裂殖母虫」：击杀时会分裂成两只斥候，别在核心门口最后才打爆它！" },
+    phantom: { speaker: "aura", text: "警告「相位潜行者」：会闪烁潜行闪避 55% 非真伤火力！快部署光棱聚焦塔（按 6）破除潜行！" },
+    harbinger: { speaker: "reyes", text: "高危目标「裂隙督军」！重甲厚盾且会为周围友军充能护盾并净化减速，优先集中真伤点杀！" },
     titan: { speaker: "lin", text: "终极威胁「泰坦领主」现身！14 点重甲且突破直扣 5 点核心，集中全部脆化、削甲与轨道轰炸！" }
   },
   weather: {
     blizzard: { speaker: "reyes", text: "暴风雪降临！霜脉发生器已进入超频（伤害+30%/冷却-18%），其他炮塔暂受寒潮减速。" },
-    ionstorm: { speaker: "aura", text: "电磁风暴激活！磁暴塔与电磁炮充能加速 24%，警惕敌军移速同步提升 10%。" }
+    ionstorm: { speaker: "aura", text: "电磁风暴激活！磁暴塔与电磁炮充能加速 24%，警惕敌军移速同步提升 10%。" },
+    voidstorm: { speaker: "reyes", text: "虚空乱流来袭！光棱与电磁炮强化 +25% / 冷却 -20%，同时敌军移速加快并持续再生生命！" }
   },
   goldenCrystal: {
     speaker: "reyes",
@@ -500,6 +663,54 @@ export const LORE_ARCHIVES = [
     paragraphs: [
       "终焉星环重新稳固后，雅典娜-7 从母巢残留信号中破译出一段反常识信息：蚀星虫群并非在单纯破坏星环，它们更像是某种古老「防火墙」，因侦测到人类即将开启深空跃迁而苏醒。",
       "星环彼端究竟沉睡着什么？第零号指令仍未解除，奥米茄-7 的守望者仍在注视着深空。"
+    ]
+  },
+  {
+    id: "lore_prism_tech",
+    code: "FILE-11",
+    title: "光棱聚焦塔与相位破隐原理",
+    category: "武装科技",
+    conditionText: "通关第 9 关「绯红前滩」解锁",
+    unlockRule: { type: "stageClear", stageId: "stage9" },
+    paragraphs: [
+      "为反制裂隙中涌现的「相位潜行者」，雷恩工程部将回收的源晶折射片封装入高能聚变腔，诞生了第 6 号防卫塔「光棱聚焦塔」。光束持续锁定同一目标时产生热谐振倍增，可将其强行钉回现实维度。",
+      "高阶专精路线进一步分化为追求极致单点融化的「虚空奇点束」与兼顾多目标破隐清场的「棱镜折射阵」。"
+    ]
+  },
+  {
+    id: "lore_void_ecology",
+    code: "FILE-12",
+    title: "裂隙督军与相位护盾网络",
+    category: "异星生态",
+    conditionText: "通关第 10 关「相位回廊」解锁",
+    unlockRule: { type: "stageClear", stageId: "stage10" },
+    paragraphs: [
+      "解剖报告证实，「裂隙督军」是蚀星集群的高阶节点指挥官。其背甲内的微型奇点发生器每隔数秒向四周泵出护盾能量，并干扰我方施加的寒霜与削甲标记。",
+      "在相位回廊的惨烈交火后，第七防卫署将「优先点杀督军」写入了所有前线指挥手册的第一条。"
+    ]
+  },
+  {
+    id: "lore_entropy_furnace",
+    code: "FILE-13",
+    title: "熵流熔炉与虚空乱流观测",
+    category: "世界背景",
+    conditionText: "通关第 11 关「熵流熔炉」解锁",
+    unlockRule: { type: "stageClear", stageId: "stage11" },
+    paragraphs: [
+      "熵流熔炉是蚀星虫群维持高维通道稳定的能源心脏。周期性爆发的「虚空乱流」会将整片战场拖入紫红色光晕：一方面让光棱与电磁炮进入超频过载，另一方面却让敌军细胞获得惊人的瞬时再生能力。",
+      "唯有在乱流降临的短短四秒内倾泻最高爆发，才能将再生彻底扼杀。"
+    ]
+  },
+  {
+    id: "lore_eternal_bastion",
+    code: "FILE-14",
+    title: "终极归档：永恒铁壁宪章",
+    category: "世界背景",
+    conditionText: "通关第 12 关「母巢王座」解锁",
+    unlockRule: { type: "stageClear", stageId: "stage12" },
+    paragraphs: [
+      "当虚空王座的奇点被双重星环彻底锁死，奥米茄-7 与绯红裂谷之间长达三年的拉锯战终于画上句号。人类第一次正面封印了高维入侵源，并将裂隙科技纳入星联防卫网。",
+      "「只要仍有人愿意守在第一道闸口前，铁壁防线就永不倾覆。」——铁壁协议永久纪念碑铭文。"
     ]
   }
 ];

@@ -54,10 +54,13 @@ export function updateUI() {
     if (state.weatherType === "none") {
       els.weatherBadge.classList.add("hidden");
     } else {
-      els.weatherBadge.classList.remove("hidden", "active-blizzard", "active-ionstorm");
+      els.weatherBadge.classList.remove("hidden", "active-blizzard", "active-ionstorm", "active-voidstorm");
       if (state.weatherType === "blizzard") {
         els.weatherBadge.textContent = state.weatherActive ? "暴风雪来袭（霜脉+30%）" : `暴风雪倒计时 ${Math.ceil(state.weatherTimer)}s`;
         if (state.weatherActive) els.weatherBadge.classList.add("active-blizzard");
+      } else if (state.weatherType === "voidstorm") {
+        els.weatherBadge.textContent = state.weatherActive ? "虚空乱流（光棱/磁轨+25%）" : `乱流倒计时 ${Math.ceil(state.weatherTimer)}s`;
+        if (state.weatherActive) els.weatherBadge.classList.add("active-voidstorm");
       } else {
         els.weatherBadge.textContent = state.weatherActive ? "电磁风暴（雷/光加速）" : `风暴倒计时 ${Math.ceil(state.weatherTimer)}s`;
         if (state.weatherActive) els.weatherBadge.classList.add("active-ionstorm");
