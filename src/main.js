@@ -8,6 +8,7 @@ import {
   STAGE_STORIES,
   LORE_ARCHIVES
 } from "./data/story.js";
+import { MEDAL_DEFS } from "./data/medals.js";
 import { state } from "./core/state.js";
 import { registerUiHooks } from "./core/hooks.js";
 import { sound } from "./audio/SoundEngine.js";
@@ -15,10 +16,14 @@ import {
   saveData,
   loadSave,
   recordBestScore,
+  recordEndlessWave,
+  getMaxEndlessWave,
   getTotalStars,
   getUnlockedCount,
   getUnlockedStoryCount,
-  getTotalStoryCount
+  getTotalStoryCount,
+  getUnlockedMedalCount,
+  getTotalMedalCount
 } from "./storage/saveManager.js";
 import { encodeSaveCode, importSaveCode } from "./storage/saveCode.js";
 import { buildMapGrid, loadMap, resetGame } from "./systems/mapSystem.js";
@@ -39,11 +44,13 @@ import {
 import { triggerOrbitalStrike, triggerOverdrive } from "./systems/combatSystem.js";
 import { stepSimulation } from "./systems/simulation.js";
 import { evaluateLoreUnlocks } from "./systems/storySystem.js";
+import { evaluateMedals } from "./systems/medalSystem.js";
 import { initTheme, syncThemePalette, toggleTheme } from "./render/palette.js";
 import { initCanvas, resizeCanvas } from "./render/canvasUtils.js";
 import { render } from "./render/battlefieldRenderer.js";
 import { renderMiniMap } from "./render/miniMapRenderer.js";
 import { renderEnemyPortrait } from "./render/portraitRenderer.js";
+import { renderMedalEmblem } from "./render/medalRenderer.js";
 import { renderCharacterAvatar, renderStoryBannerArt } from "./render/characterAvatarRenderer.js";
 import { els, initDomRefs } from "./ui/dom.js";
 import { showToast } from "./ui/toast.js";
@@ -110,24 +117,27 @@ function loop(ts) {
 
 if (typeof window !== "undefined") {
   window.BastionGame = {
-    state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, saveData,
+    state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, MEDAL_DEFS, saveData,
     CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
     buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
     canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats,
     upgradeTower, specializeTower, cycleTargetMode, sellTower,
     spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike, triggerOverdrive,
-    stepSimulation, render, renderMiniMap, renderEnemyPortrait,
+    stepSimulation, render, renderMiniMap, renderEnemyPortrait, renderMedalEmblem,
     renderCharacterAvatar, renderStoryBannerArt, syncThemePalette, toggleTheme,
     openStageModal, closeStageModal, openCodexModal, closeCodexModal,
     switchCodexTab, renderCodexModal, getUnlockedCount,
     getUnlockedStoryCount, getTotalStoryCount, evaluateLoreUnlocks,
+    getUnlockedMedalCount, getTotalMedalCount, evaluateMedals,
     openCurrentStageBriefing, replayStoryByKey, enqueueRadio, handleGlobalKeyDown,
-    encodeSaveCode, importSaveCode, recordBestScore, getTotalStars, buildStageModalCards, sound
+    encodeSaveCode, importSaveCode, recordBestScore, recordEndlessWave, getMaxEndlessWave,
+    getTotalStars, buildStageModalCards, sound
   };
 }
 
 loadSave();
 evaluateLoreUnlocks({ silent: true });
+evaluateMedals({ silent: true });
 initTheme();
 resizeCanvas();
 loadMap("stage1");

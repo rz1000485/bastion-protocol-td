@@ -1,19 +1,26 @@
 import { STAGES } from "../data/stages.js";
 import { TOWER_DEFS } from "../data/towers.js";
 import { ENEMY_DEFS, CODEX_ENEMY_ORDER, TERRAIN_CODEX_ITEMS } from "../data/enemies.js";
+import { MEDAL_DEFS, MEDAL_TIER_LABELS } from "../data/medals.js";
 import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
 import {
   saveData,
   clearSaveData,
+  getTotalStars,
+  getTotalKills,
+  getMaxEndlessWave,
   getUnlockedCount,
   getUnlockedStoryCount,
-  getTotalStoryCount
+  getTotalStoryCount,
+  getUnlockedMedalCount,
+  getTotalMedalCount
 } from "../storage/saveManager.js";
 import { encodeSaveCode, importSaveCode } from "../storage/saveCode.js";
 import { waveHpMultiplier } from "../systems/waveSystem.js";
 import { getStoryArchiveData } from "../systems/storySystem.js";
 import { renderEnemyPortrait } from "../render/portraitRenderer.js";
+import { renderMedalEmblem } from "../render/medalRenderer.js";
 import { els } from "./dom.js";
 import { showToast } from "./toast.js";
 import { enterModalPause, exitModalPauseIfClear, isStoryModalActive } from "./modalPause.js";
@@ -33,6 +40,8 @@ export function renderCodexModal() {
   const total = Object.keys(ENEMY_DEFS).length;
   const storyUnlocked = getUnlockedStoryCount();
   const storyTotal = getTotalStoryCount();
+  const medalUnlocked = getUnlockedMedalCount();
+  const medalTotal = getTotalMedalCount();
 
   if (els.codexTabEnemies) {
     els.codexTabEnemies.textContent = `敌方情报 (${unlocked}/${total})`;
@@ -40,6 +49,10 @@ export function renderCodexModal() {
   }
   if (els.codexTabTerrain) els.codexTabTerrain.classList.toggle("active", state.codexTab === "terrain");
   if (els.codexTabTowers) els.codexTabTowers.classList.toggle("active", state.codexTab === "towers");
+  if (els.codexTabMedals) {
+    els.codexTabMedals.textContent = `战术勋章 (${medalUnlocked}/${medalTotal})`;
+    els.codexTabMedals.classList.toggle("active", state.codexTab === "medals");
+  }
   if (els.codexTabStory) {
     els.codexTabStory.textContent = `剧情档案 (${storyUnlocked}/${storyTotal})`;
     els.codexTabStory.classList.toggle("active", state.codexTab === "story");
@@ -127,6 +140,34 @@ export function renderCodexModal() {
     ovd.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#0284c7;margin-right:6px;"></span>全军超频（快捷键 W）</span><span class="codex-role">冷却 26s · 持续 5s</span></div>
       <div class="codex-trait">免费指挥官技能，立即使场上全体炮塔<strong>攻速 +35%（间隔×0.74）/ 射程 +10%</strong>，并在持续期间免疫极寒暴风雪减速影响。</div>`;
     els.codexContent.appendChild(ovd);
+  } else if (state.codexTab === "medals") {
+    const summaryHead = document.createElement("div");
+    summaryHead.className = "codex-section-header";
+    summaryHead.innerHTML = `<span>指挥官荣誉室 · 已授勋 ${medalUnlocked}/${medalTotal}</span><span>总星级 ★ ${getTotalStars()}/${STAGES.length * 3} · 累计歼敌 ${getTotalKills()} · 无尽最高 ${getMaxEndlessWave()}波</span>`;
+    els.codexContent.appendChild(summaryHead);
+
+    for (const m of MEDAL_DEFS) {
+      const isEarned = !!(saveData.medals && saveData.medals[m.id]);
+      const isNew = !!(state.newlyUnlockedMedals && state.newlyUnlockedMedals.has(m.id));
+      const card = document.createElement("div");
+      card.className = `codex-card${isEarned ? "" : " locked"}${isNew ? " is-new" : ""}`;
+      const top = document.createElement("div");
+      top.className = "codex-card-top";
+      const emblem = document.createElement("canvas");
+      emblem.width = 56;
+      emblem.height = 56;
+      emblem.className = "codex-medal-emblem";
+      renderMedalEmblem(emblem, m, isEarned);
+      const info = document.createElement("div");
+      info.className = "codex-info";
+      info.innerHTML = `<div class="codex-title"><span><span class="lore-code">${m.code}</span>${m.name}${isNew ? ' <span class="codex-new-tag">新授勋</span>' : ""}</span><span class="codex-role medal-tier-${m.tier}">${MEDAL_TIER_LABELS[m.tier] || m.tier}</span></div>
+        <div class="codex-trait">${m.desc}</div>
+        <div class="${isEarned ? "codex-counter" : "codex-note"}">${isEarned ? "状态：已荣获此勋章" : "状态：尚未达成"}</div>`;
+      top.appendChild(emblem);
+      top.appendChild(info);
+      card.appendChild(top);
+      els.codexContent.appendChild(card);
+    }
   } else {
     const archive = getStoryArchiveData();
 
@@ -221,6 +262,10 @@ export function switchCodexTab(tabId) {
     state.newlyUnlockedStory = new Set();
     updateUI();
   }
+  if (tabId === "medals" && state.newlyUnlockedMedals && state.newlyUnlockedMedals.size > 0) {
+    state.newlyUnlockedMedals = new Set();
+    updateUI();
+  }
 }
 
 export function openCodexModal() {
@@ -234,6 +279,9 @@ export function openCodexModal() {
   state.newlyUnlocked = new Set();
   if (state.codexTab === "story") {
     state.newlyUnlockedStory = new Set();
+  }
+  if (state.codexTab === "medals") {
+    state.newlyUnlockedMedals = new Set();
   }
   updateUI();
 }
@@ -286,7 +334,7 @@ export function handleImportSave() {
   renderCodexModal();
   if (els.stageModal && !els.stageModal.classList.contains("hidden")) buildStageModalCards();
   updateUI();
-  const msg = `已合并导入：★ ${res.totalStars}/${STAGES.length * 3} · 图鉴 ${res.totalSeen}/${Object.keys(ENEMY_DEFS).length} · 剧情 ${res.totalStory}/${getTotalStoryCount()}`;
+  const msg = `已合并导入：★ ${res.totalStars}/${STAGES.length * 3} · 图鉴 ${res.totalSeen}/${Object.keys(ENEMY_DEFS).length} · 勋章 ${res.totalMedals}/${getTotalMedalCount()} · 剧情 ${res.totalStory}/${getTotalStoryCount()}`;
   setSaveCodeStatus(msg, "ok");
   showToast(msg);
 }
@@ -308,8 +356,9 @@ export function handleResetSave() {
   clearSaveData();
   state.newlyUnlocked = new Set();
   state.newlyUnlockedStory = new Set();
+  state.newlyUnlockedMedals = new Set();
   if (els.btnResetSave) els.btnResetSave.textContent = "重置图鉴与星级存档";
   renderCodexModal();
   updateUI();
-  showToast("图鉴、剧情与星级存档已清空");
+  showToast("图鉴、勋章、剧情与星级存档已清空");
 }

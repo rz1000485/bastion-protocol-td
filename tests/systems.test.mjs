@@ -1,10 +1,11 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, SAVE_B32_ALPHA } from "../src/config/constants.js";
+import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC } from "../src/config/constants.js";
 import { STAGES } from "../src/data/stages.js";
 import { TOWER_DEFS } from "../src/data/towers.js";
 import { ENEMY_DEFS } from "../src/data/enemies.js";
+import { MEDAL_DEFS } from "../src/data/medals.js";
 import {
   CHARACTERS,
   PROLOGUE_SCENE,
@@ -18,10 +19,14 @@ import { registerUiHooks } from "../src/core/hooks.js";
 import {
   saveData,
   clearSaveData,
+  recordEndlessWave,
+  getMaxEndlessWave,
   getTotalStars,
   getUnlockedCount,
   getUnlockedStoryCount,
-  getTotalStoryCount
+  getTotalStoryCount,
+  getUnlockedMedalCount,
+  getTotalMedalCount
 } from "../src/storage/saveManager.js";
 import { encodeSaveCode, importSaveCode } from "../src/storage/saveCode.js";
 import { buildMapGrid, resetGame } from "../src/systems/mapSystem.js";
@@ -48,12 +53,14 @@ import {
   formatStoryLineText,
   getStoryArchiveData
 } from "../src/systems/storySystem.js";
+import { evaluateMedals } from "../src/systems/medalSystem.js";
 import { palette, syncThemePalette, toggleTheme } from "../src/render/palette.js";
 import { addShake } from "../src/core/effects.js";
 import { waveHpMultiplier } from "../src/systems/waveSystem.js";
 import { getTowerNextLevelStats, getTowerSpecPreviewStats, fireTower, specializeTower } from "../src/systems/towerSystem.js";
 import { stepProjectiles, triggerOverdrive } from "../src/systems/combatSystem.js";
 import { prepareHiDPICanvas } from "../src/render/canvasUtils.js";
+import { renderMedalEmblem } from "../src/render/medalRenderer.js";
 import { renderCharacterAvatar } from "../src/render/characterAvatarRenderer.js";
 import { els } from "../src/ui/dom.js";
 import { handleGlobalKeyDown } from "../src/ui/input.js";
@@ -890,5 +897,183 @@ describe("Phase 2: Dual-Branch Lv.3 Specializations & Tactical Overdrive", () =>
     stepSimulation(0.05);
     assert.ok(state.overdriveTimer < 5.0);
     assert.ok(state.overdriveCd < 26);
+  });
+});
+
+describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward Compatibility", () => {
+  beforeEach(() => {
+    clearSaveData();
+    state.newlyUnlockedMedals = new Set();
+    resetGame("stage1");
+    state.gold = 20000;
+    registerUiHooks({ onRadio: () => {}, onToast: () => {}, onUiUpdate: () => {}, onCodexRefresh: () => {}, onEndOverlay: () => {} });
+  });
+
+  it("tracks Endless Best Wave on clear only and unlocks endless medals at waves 20 and 30", () => {
+    state.endless = true;
+    state.wave = 20;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+
+    assert.equal(saveData.endlessBestWave.stage1, 20);
+    assert.equal(saveData.medals.medal_endless_20, true);
+    assert.equal(!!saveData.medals.medal_endless_30, false);
+
+    // Dying mid-Wave 25 must NOT overwrite endlessBestWave
+    state.wave = 25;
+    state.waveActive = true;
+    state.coreHp = 1;
+    const pts = state.pathsPx[0];
+    spawnEnemy("scout", 0, 25, {
+      segIndex: pts.length - 2,
+      x: pts[pts.length - 1].x - 1,
+      y: pts[pts.length - 1].y,
+      progress: 500
+    });
+    assert.equal(stepEnemies(0.1), true);
+    assert.equal(saveData.endlessBestWave.stage1, 20);
+
+    // Clearing Wave 30 unlocks medal_endless_30
+    resetGame("stage1");
+    state.endless = true;
+    state.wave = 30;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+    assert.equal(saveData.endlessBestWave.stage1, 30);
+    assert.equal(getMaxEndlessWave(), 30);
+    assert.equal(saveData.medals.medal_endless_30, true);
+  });
+
+  it("awards in-run tactical challenge medals with strict peakTowers and orbitalUsed checks", () => {
+    // Specialize 4 towers -> medal_spec_squad
+    for (let i = 0; i < 4; i++) {
+      const t = placeTower("vulcan", i, 0);
+      upgradeTower(t.id);
+      upgradeTower(t.id);
+      specializeTower(t.id, "a");
+    }
+    assert.equal(saveData.medals.medal_spec_squad, true);
+
+    // Stage 4 victory with 0 crystals left, peakTowers = 4, and no orbital strike
+    resetGame("stage4");
+    state.gold = 20000;
+    placeTower("vulcan", 0, 0);
+    placeTower("vulcan", 1, 0);
+    state.crystals = [];
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+
+    assert.equal(saveData.medals.medal_crystal_baron, true);
+    assert.equal(saveData.medals.medal_minimalist, true);
+    assert.equal(saveData.medals.medal_silent_sky, true);
+
+    // Verify peakTowers > 6 blocks medal_minimalist even after selling down, and orbitalUsed blocks medal_silent_sky
+    clearSaveData();
+    resetGame("stage4");
+    state.gold = 20000;
+    const placed = [];
+    for (let i = 0; i < 7; i++) placed.push(placeTower("vulcan", i, 0));
+    sellTower(placed[6].id);
+    sellTower(placed[5].id);
+    assert.equal(state.towers.length, 5);
+    assert.equal(state.runStats.peakTowers, 7);
+    triggerOrbitalStrike(200, 200);
+    assert.equal(state.runStats.orbitalUsed, true);
+
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+    assert.equal(!!saveData.medals.medal_minimalist, false);
+    assert.equal(!!saveData.medals.medal_silent_sky, false);
+  });
+
+  it("evaluates all progression medals accurately", () => {
+    saveData.stars = { stage1: 1 };
+    evaluateMedals({ silent: true });
+    assert.equal(saveData.medals.medal_first_clear, true);
+    assert.equal(!!saveData.medals.medal_flawless, false);
+    assert.equal(!!saveData.medals.medal_campaign_clear, false);
+
+    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    for (const id of Object.keys(ENEMY_DEFS)) saveData.seenEnemies[id] = true;
+    saveData.enemyKills = { scout: 490, titan: 10 };
+    evaluateMedals({ silent: true });
+
+    assert.equal(saveData.medals.medal_flawless, true);
+    assert.equal(saveData.medals.medal_campaign_clear, true);
+    assert.equal(saveData.medals.medal_all_stars, true);
+    assert.equal(saveData.medals.medal_codex_hunter, true);
+    assert.equal(saveData.medals.medal_slayer_500, true);
+    assert.equal(getTotalMedalCount(), 12);
+    assert.ok(getUnlockedMedalCount() >= 6);
+  });
+
+  it("imports legacy 0xB3 save codes with implied medals and round-trips 0xB4 endless waves & challenge medals", () => {
+    // 1. Legacy 0xB3 import
+    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    saveData.enemyKills = { scout: 588, titan: 12 };
+    const legacyV3 = encodeSaveCode({ schemaMagic: SAVE_SCHEMA_V3_MAGIC });
+
+    clearSaveData();
+    const resV3 = importSaveCode(legacyV3);
+    assert.equal(resV3.ok, true);
+    assert.equal(saveData.medals.medal_first_clear, true);
+    assert.equal(saveData.medals.medal_flawless, true);
+    assert.equal(saveData.medals.medal_campaign_clear, true);
+    assert.equal(saveData.medals.medal_all_stars, true);
+    assert.equal(saveData.medals.medal_slayer_500, true);
+
+    // 2. Active 0xB4 round-trip & merge
+    clearSaveData();
+    recordEndlessWave("stage6", 24);
+    saveData.medals = { medal_minimalist: true, medal_silent_sky: true };
+    const v4Code = encodeSaveCode();
+
+    clearSaveData();
+    recordEndlessWave("stage1", 21);
+    saveData.medals = { medal_crystal_baron: true };
+    const resV4 = importSaveCode(v4Code);
+    assert.equal(resV4.ok, true);
+    assert.equal(saveData.endlessBestWave.stage6, 24);
+    assert.equal(saveData.endlessBestWave.stage1, 21);
+    assert.equal(saveData.medals.medal_minimalist, true);
+    assert.equal(saveData.medals.medal_silent_sky, true);
+    assert.equal(saveData.medals.medal_crystal_baron, true);
+    assert.equal(saveData.medals.medal_endless_20, true);
+    assert.equal(resV4.maxEndlessWave, 24);
+  });
+
+  it("renders all 12 HiDPI medal emblems cleanly in both locked and unlocked states", () => {
+    const prevWindow = globalThis.window;
+    globalThis.window = { devicePixelRatio: 2 };
+    try {
+      const grad = { addColorStop() {} };
+      const noop = () => {};
+      const ctx = {
+        setTransform: noop, clearRect: noop, save: noop, restore: noop, translate: noop,
+        fillRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, closePath: noop,
+        arc: noop, ellipse: noop, fill: noop, stroke: noop, fillText: noop,
+        createLinearGradient: () => grad
+      };
+      for (const m of MEDAL_DEFS) {
+        const mockCanvas = { width: 56, height: 56, getContext: () => ctx };
+        renderMedalEmblem(mockCanvas, m, false);
+        renderMedalEmblem(mockCanvas, m, true);
+        assert.equal(mockCanvas.width, 112);
+        assert.equal(mockCanvas.height, 112);
+      }
+    } finally {
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
   });
 });

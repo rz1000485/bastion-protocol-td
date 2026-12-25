@@ -7,6 +7,7 @@ import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
 import { damageEnemy } from "./enemySystem.js";
 import { damageCrystal } from "./crystalSystem.js";
+import { evaluateMedals } from "./medalSystem.js";
 
 export function canPlaceTower(gx, gy) {
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
@@ -42,6 +43,8 @@ export function placeTower(typeId, gx, gy) {
     kills: 0
   };
   state.towers.push(tower);
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false };
+  state.runStats.peakTowers = Math.max(state.runStats.peakTowers || 0, state.towers.length);
   state.selectedTowerId = tower.id;
   sound.play("build");
   addParticles(tower.x, tower.y, boosted ? "#f59e0b" : def.color, 12, 85, 3);
@@ -114,6 +117,7 @@ export function specializeTower(towerId, branchKey) {
   sound.play("specialize");
   addParticles(tower.x, tower.y, branchKey === "a" ? "#fbbf24" : "#38bdf8", 22, 135, 3.8);
   addFloatText(tower.x, tower.y - 22, spec.name, branchKey === "a" ? "#fbbf24" : "#38bdf8");
+  evaluateMedals();
   uiHooks.onUiUpdate();
   return true;
 }

@@ -231,6 +231,7 @@ export function bindEvents() {
   if (els.codexTabEnemies) els.codexTabEnemies.addEventListener("click", () => { sound.unlock(); switchCodexTab("enemies"); });
   if (els.codexTabTerrain) els.codexTabTerrain.addEventListener("click", () => { sound.unlock(); switchCodexTab("terrain"); });
   if (els.codexTabTowers) els.codexTabTowers.addEventListener("click", () => { sound.unlock(); switchCodexTab("towers"); });
+  if (els.codexTabMedals) els.codexTabMedals.addEventListener("click", () => { sound.unlock(); switchCodexTab("medals"); });
   if (els.codexTabStory) els.codexTabStory.addEventListener("click", () => { sound.unlock(); switchCodexTab("story"); });
 
   if (els.btnRadioClose) els.btnRadioClose.addEventListener("click", () => { sound.unlock(); dismissRadio(); });

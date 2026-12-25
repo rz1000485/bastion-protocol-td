@@ -94,6 +94,7 @@ export class SoundEngine {
       case "fanfare":  if (this.canPlay("fanfare", 400)) { this.tone(523, 659, 0.16, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(659, 784, 0.18, "triangle", 0.06), 130); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1046, 0.28, "sine", 0.065), 270); } break;
       case "specialize": if (this.canPlay("specialize", 120)) { this.tone(523, 784, 0.12, "triangle", 0.065); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1174, 0.18, "sine", 0.06), 80); } break;
       case "overdrive": if (this.canPlay("overdrive", 250)) { this.tone(330, 660, 0.16, "sawtooth", 0.05); setTimeout(() => this.ctx && !this.muted && this.tone(660, 990, 0.22, "triangle", 0.06), 95); } break;
+      case "medal": if (this.canPlay("medal", 320)) { this.tone(587, 880, 0.13, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(880, 1318, 0.22, "sine", 0.065), 95); } break;
     }
   }
 }

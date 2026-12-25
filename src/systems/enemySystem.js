@@ -8,6 +8,7 @@ import { sound } from "../audio/SoundEngine.js";
 import { saveData, persistSave, recordBestScore } from "../storage/saveManager.js";
 import { waveHpMultiplier } from "./waveSystem.js";
 import { triggerFirstEnemyRadio, triggerCoreLowRadio } from "./storySystem.js";
+import { evaluateMedals } from "./medalSystem.js";
 
 export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverride = null) {
   const def = ENEMY_DEFS[typeId];
@@ -54,6 +55,7 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
     saveData.seenEnemies[typeId] = true;
     if (state.newlyUnlocked) state.newlyUnlocked.add(typeId);
     persistSave();
+    evaluateMedals();
     sound.play("discover");
     uiHooks.onToast(`图鉴已收录新敌军：${def.name}`);
     triggerFirstEnemyRadio(typeId);
@@ -103,6 +105,7 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
     state.kills += 1;
     saveData.enemyKills[enemy.type] = (saveData.enemyKills[enemy.type] || 0) + 1;
     persistSave();
+    evaluateMedals();
     state.score += enemy.reward * (enemy.type === "titan" ? 10 : 4);
     if (sourceTower) sourceTower.kills += 1;
     sound.play("kill");

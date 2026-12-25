@@ -1,14 +1,19 @@
-import { SAVE_SCHEMA_MAGIC, SAVE_CODE_KEY, SAVE_B32_ALPHA } from "../config/constants.js";
+import { SAVE_SCHEMA_MAGIC, SAVE_SCHEMA_V3_MAGIC, SAVE_CODE_KEY, SAVE_B32_ALPHA } from "../config/constants.js";
 import { STAGES } from "../data/stages.js";
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { LORE_ARCHIVES } from "../data/story.js";
+import { MEDAL_DEFS } from "../data/medals.js";
 import {
   saveData,
   ensureStorySaveShape,
+  ensureSaveCollections,
   persistSave,
   getTotalStars,
+  getTotalKills,
+  getMaxEndlessWave,
   getUnlockedCount,
-  getUnlockedStoryCount
+  getUnlockedStoryCount,
+  getUnlockedMedalCount
 } from "./saveManager.js";
 
 export function fnv1aBytes(bytes) {
@@ -128,19 +133,35 @@ function applyImpliedLoreUnlocks() {
   }
 }
 
-function mergeDecodedSave(starsPacked, seenMask, storyFlags, briefingsMask, debriefingsMask, loreMask, scores, kills) {
+function applyImpliedMedalUnlocks() {
+  ensureSaveCollections();
+  const maxEndless = getMaxEndlessWave();
+  if (STAGES.some((s) => (saveData.stars[s.id] || 0) >= 1)) saveData.medals.medal_first_clear = true;
+  if (STAGES.some((s) => (saveData.stars[s.id] || 0) >= 3)) saveData.medals.medal_flawless = true;
+  if (STAGES.every((s) => (saveData.stars[s.id] || 0) >= 1)) saveData.medals.medal_campaign_clear = true;
+  if (getTotalStars() >= STAGES.length * 3) saveData.medals.medal_all_stars = true;
+  if (getUnlockedCount() >= Object.keys(ENEMY_DEFS).length) saveData.medals.medal_codex_hunter = true;
+  if (getTotalKills() >= 500 && (saveData.enemyKills.titan || 0) >= 10) saveData.medals.medal_slayer_500 = true;
+  if (maxEndless >= 20) saveData.medals.medal_endless_20 = true;
+  if (maxEndless >= 30) saveData.medals.medal_endless_30 = true;
+}
+
+function mergeDecodedSave(starsPacked, seenMask, storyFlags, briefingsMask, debriefingsMask, loreMask, medalsMask, scores, kills, endlessWaves) {
+  ensureSaveCollections();
   const st = ensureStorySaveShape();
   const stageIds = STAGES.map((s) => s.id);
   const enemyIds = Object.keys(ENEMY_DEFS);
   const prevStars = getTotalStars();
   const prevSeen = getUnlockedCount();
   const prevStory = getUnlockedStoryCount();
+  const prevMedals = getUnlockedMedalCount();
 
   for (let i = 0; i < stageIds.length; i++) {
     const id = stageIds[i];
     const earned = (starsPacked >> (i * 2)) & 3;
     if (earned > (saveData.stars[id] || 0)) saveData.stars[id] = earned;
     if (scores[i] > (saveData.bestScore[id] || 0)) saveData.bestScore[id] = scores[i];
+    if ((endlessWaves[i] || 0) > (saveData.endlessBestWave[id] || 0)) saveData.endlessBestWave[id] = endlessWaves[i];
     if (((briefingsMask >> i) & 1) === 1) st.seenBriefings[id] = true;
     if (((debriefingsMask >> i) & 1) === 1) st.seenDebriefings[id] = true;
   }
@@ -158,24 +179,35 @@ function mergeDecodedSave(starsPacked, seenMask, storyFlags, briefingsMask, debr
       st.unlockedLore[LORE_ARCHIVES[i].id] = true;
     }
   }
+  for (let i = 0; i < MEDAL_DEFS.length; i++) {
+    if (((medalsMask >> i) & 1) === 1) {
+      saveData.medals[MEDAL_DEFS[i].id] = true;
+    }
+  }
   applyImpliedLoreUnlocks();
+  applyImpliedMedalUnlocks();
   persistSave();
 
   const totalStars = getTotalStars();
   const totalSeen = getUnlockedCount();
   const totalStory = getUnlockedStoryCount();
+  const totalMedals = getUnlockedMedalCount();
   return {
     ok: true,
     totalStars,
     totalSeen,
     totalStory,
+    totalMedals,
+    maxEndlessWave: getMaxEndlessWave(),
     addedStars: Math.max(0, totalStars - prevStars),
     addedSeen: Math.max(0, totalSeen - prevSeen),
-    addedStory: Math.max(0, totalStory - prevStory)
+    addedStory: Math.max(0, totalStory - prevStory),
+    addedMedals: Math.max(0, totalMedals - prevMedals)
   };
 }
 
-export function encodeSaveCode() {
+export function encodeSaveCode({ schemaMagic = SAVE_SCHEMA_MAGIC } = {}) {
+  ensureSaveCollections();
   const st = ensureStorySaveShape();
   const stageIds = STAGES.map((s) => s.id);
   const enemyIds = Object.keys(ENEMY_DEFS);
@@ -205,8 +237,14 @@ export function encodeSaveCode() {
     if (st.unlockedLore[LORE_ARCHIVES[i].id]) loreMask |= (1 << i);
   }
 
+  let medalsMask = 0;
+  for (let i = 0; i < MEDAL_DEFS.length; i++) {
+    if (saveData.medals[MEDAL_DEFS[i].id]) medalsMask |= (1 << i);
+  }
+
+  const isLegacyV3 = schemaMagic === SAVE_SCHEMA_V3_MAGIC;
   const plain = [
-    SAVE_SCHEMA_MAGIC,
+    isLegacyV3 ? SAVE_SCHEMA_V3_MAGIC : SAVE_SCHEMA_MAGIC,
     starsPacked & 0xFF,
     (starsPacked >> 8) & 0xFF,
     seenMask & 0xFF,
@@ -216,8 +254,14 @@ export function encodeSaveCode() {
     loreMask & 0xFF,
     (loreMask >> 8) & 0xFF
   ];
+  if (!isLegacyV3) {
+    plain.push(medalsMask & 0xFF, (medalsMask >> 8) & 0xFF);
+  }
   for (let i = 0; i < stageIds.length; i++) writeVarint(plain, saveData.bestScore[stageIds[i]] || 0);
   for (let i = 0; i < enemyIds.length; i++) writeVarint(plain, saveData.enemyKills[enemyIds[i]] || 0);
+  if (!isLegacyV3) {
+    for (let i = 0; i < stageIds.length; i++) writeVarint(plain, saveData.endlessBestWave[stageIds[i]] || 0);
+  }
 
   const tag = fnv1aBytes(plain) & 0xFFFF;
   const framed = plain.concat([tag & 0xFF, (tag >> 8) & 0xFF]);
@@ -253,7 +297,8 @@ export function importSaveCode(raw) {
   if (framed.length < 11) return { ok: false, error: "存档码格式无效或已损坏" };
   const plain = framed.slice(0, framed.length - 2);
   const tag = framed[framed.length - 2] | (framed[framed.length - 1] << 8);
-  if ((fnv1aBytes(plain) & 0xFFFF) !== tag || plain[0] !== SAVE_SCHEMA_MAGIC) {
+  const magic = plain[0];
+  if ((fnv1aBytes(plain) & 0xFFFF) !== tag || (magic !== SAVE_SCHEMA_MAGIC && magic !== SAVE_SCHEMA_V3_MAGIC)) {
     return { ok: false, error: "存档码格式无效或校验失败" };
   }
   const stageIds = STAGES.map((s) => s.id);
@@ -265,9 +310,14 @@ export function importSaveCode(raw) {
   const debriefingsMask = plain[6];
   const loreMask = plain[7] | (plain[8] << 8);
 
+  const isV4 = magic === SAVE_SCHEMA_MAGIC;
+  if (isV4 && plain.length < 11) return { ok: false, error: "存档码格式无效或已损坏" };
+  const medalsMask = isV4 ? (plain[9] | (plain[10] << 8)) : 0;
+
   const scores = [];
   const kills = [];
-  let pos = 9;
+  const endlessWaves = [];
+  let pos = isV4 ? 11 : 9;
   for (let i = 0; i < stageIds.length; i++) {
     const r = readVarint(plain, pos);
     if (!r) return { ok: false, error: "存档码最高分数据损坏" };
@@ -280,6 +330,16 @@ export function importSaveCode(raw) {
     kills.push(r.value);
     pos = r.pos;
   }
+  if (isV4) {
+    for (let i = 0; i < stageIds.length; i++) {
+      const r = readVarint(plain, pos);
+      if (!r) return { ok: false, error: "存档码无尽波次数据损坏" };
+      endlessWaves.push(r.value);
+      pos = r.pos;
+    }
+  } else {
+    for (let i = 0; i < stageIds.length; i++) endlessWaves.push(0);
+  }
   if (pos !== plain.length) return { ok: false, error: "存档码包含多余数据" };
-  return mergeDecodedSave(starsPacked, seenMask, storyFlags, briefingsMask, debriefingsMask, loreMask, scores, kills);
+  return mergeDecodedSave(starsPacked, seenMask, storyFlags, briefingsMask, debriefingsMask, loreMask, medalsMask, scores, kills, endlessWaves);
 }

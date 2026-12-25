@@ -2,12 +2,13 @@ import { LOGICAL_W, LOGICAL_H, MAX_CORE_HP } from "../config/constants.js";
 import { state } from "../core/state.js";
 import { addFloatText } from "../core/effects.js";
 import { uiHooks } from "../core/hooks.js";
-import { saveData, persistSave, recordBestScore } from "../storage/saveManager.js";
+import { saveData, persistSave, recordBestScore, recordEndlessWave } from "../storage/saveManager.js";
 import { stepWeather } from "./weatherSystem.js";
 import { spawnEnemy, stepEnemies } from "./enemySystem.js";
 import { stepTowers } from "./towerSystem.js";
 import { stepOrbitalStrikes, stepBurnZones, stepProjectiles, stepVfx } from "./combatSystem.js";
 import { evaluateLoreUnlocks } from "./storySystem.js";
+import { evaluateMedals } from "./medalSystem.js";
 
 export function stepSimulation(rawDt) {
   if (state.paused || state.gameOver) return;
@@ -56,6 +57,10 @@ export function stepSimulation(rawDt) {
     state.gold += clearBonus;
     state.score += clearBonus * 3;
     recordBestScore(state.mapId, state.score);
+    if (state.endless && state.wave > state.totalWaves) {
+      recordEndlessWave(state.mapId, state.wave);
+      evaluateMedals();
+    }
     addFloatText(LOGICAL_W / 2, LOGICAL_H / 2 - 40, `波次肃清 +${clearBonus}g`, "#34d399");
     if (state.wave === state.totalWaves && !state.endless && !state.victoryShown) {
       state.victoryShown = true;
@@ -64,6 +69,7 @@ export function stepSimulation(rawDt) {
       if (earnedStars > prevStars) saveData.stars[state.mapId] = earnedStars;
       persistSave();
       evaluateLoreUnlocks();
+      evaluateMedals({ campaignVictory: true });
       uiHooks.onStageVictoryStory(state.mapId, earnedStars, () => {
         uiHooks.onEndOverlay(true, earnedStars);
         uiHooks.onUiUpdate();

@@ -23,6 +23,7 @@ export function initDomRefs() {
     codexTabEnemies: "codex-tab-enemies",
     codexTabTerrain: "codex-tab-terrain",
     codexTabTowers: "codex-tab-towers",
+    codexTabMedals: "codex-tab-medals",
     codexTabStory: "codex-tab-story",
     codexContent: "codex-content",
     btnCloseCodex: "btn-close-codex",

@@ -19,6 +19,7 @@ export function buildStageModalCards() {
   for (const s of STAGES) {
     const earned = saveData.stars[s.id] || 0;
     const best = saveData.bestScore[s.id] || 0;
+    const endlessW = saveData.endlessBestWave ? (saveData.endlessBestWave[s.id] || 0) : 0;
     const story = STAGE_STORIES[s.id];
     const btn = document.createElement("button");
     btn.type = "button";
@@ -40,7 +41,10 @@ export function buildStageModalCards() {
 
     const row = document.createElement("div");
     row.className = "stage-card-row";
-    row.innerHTML = `<span>${s.waves}波 · 难度 ${"★".repeat(s.difficulty)}</span><span>${best > 0 ? `最高 ${best}` : "未留纪录"}</span>`;
+    const rec = [];
+    if (best > 0) rec.push(`最高 ${best}`);
+    if (endlessW > 0) rec.push(`无尽 ${endlessW}波`);
+    row.innerHTML = `<span>${s.waves}波 · ${"★".repeat(s.difficulty)}</span><span>${rec.length ? rec.join(" · ") : "未留纪录"}</span>`;
 
     const tag = document.createElement("div");
     tag.className = "stage-tag";

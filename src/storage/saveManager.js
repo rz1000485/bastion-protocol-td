@@ -2,6 +2,7 @@ import { SAVE_KEY } from "../config/constants.js";
 import { STAGES } from "../data/stages.js";
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { LORE_ARCHIVES } from "../data/story.js";
+import { MEDAL_DEFS } from "../data/medals.js";
 
 function createEmptyStorySave() {
   return {
@@ -16,8 +17,10 @@ function createEmptyStorySave() {
 export const saveData = {
   stars: {},
   bestScore: {},
+  endlessBestWave: {},
   seenEnemies: {},
   enemyKills: {},
+  medals: {},
   story: createEmptyStorySave()
 };
 
@@ -39,6 +42,16 @@ export function ensureStorySaveShape() {
   return saveData.story;
 }
 
+export function ensureSaveCollections() {
+  if (!saveData.stars || typeof saveData.stars !== "object") saveData.stars = {};
+  if (!saveData.bestScore || typeof saveData.bestScore !== "object") saveData.bestScore = {};
+  if (!saveData.endlessBestWave || typeof saveData.endlessBestWave !== "object") saveData.endlessBestWave = {};
+  if (!saveData.seenEnemies || typeof saveData.seenEnemies !== "object") saveData.seenEnemies = {};
+  if (!saveData.enemyKills || typeof saveData.enemyKills !== "object") saveData.enemyKills = {};
+  if (!saveData.medals || typeof saveData.medals !== "object") saveData.medals = {};
+  ensureStorySaveShape();
+}
+
 export function loadSave() {
   try {
     if (typeof localStorage !== "undefined") {
@@ -48,8 +61,10 @@ export function loadSave() {
         if (parsed && typeof parsed === "object") {
           saveData.stars = parsed.stars && typeof parsed.stars === "object" ? parsed.stars : {};
           saveData.bestScore = parsed.bestScore && typeof parsed.bestScore === "object" ? parsed.bestScore : {};
+          saveData.endlessBestWave = parsed.endlessBestWave && typeof parsed.endlessBestWave === "object" ? parsed.endlessBestWave : {};
           saveData.seenEnemies = parsed.seenEnemies && typeof parsed.seenEnemies === "object" ? parsed.seenEnemies : {};
           saveData.enemyKills = parsed.enemyKills && typeof parsed.enemyKills === "object" ? parsed.enemyKills : {};
+          saveData.medals = parsed.medals && typeof parsed.medals === "object" ? parsed.medals : {};
           const st = parsed.story && typeof parsed.story === "object" ? parsed.story : {};
           saveData.story = {
             prologueSeen: !!st.prologueSeen,
@@ -62,7 +77,7 @@ export function loadSave() {
       }
     }
   } catch (_) { /* ignore storage restrictions */ }
-  ensureStorySaveShape();
+  ensureSaveCollections();
 }
 
 export function persistSave() {
@@ -76,14 +91,17 @@ export function persistSave() {
 export function clearSaveData() {
   saveData.stars = {};
   saveData.bestScore = {};
+  saveData.endlessBestWave = {};
   saveData.seenEnemies = {};
   saveData.enemyKills = {};
+  saveData.medals = {};
   saveData.story = createEmptyStorySave();
   persistSave();
 }
 
 export function recordBestScore(mapId, score) {
   if (!mapId) return false;
+  ensureSaveCollections();
   const clean = Math.max(0, Math.floor(Number(score) || 0));
   const prev = saveData.bestScore[mapId] || 0;
   if (clean > prev) {
@@ -92,6 +110,24 @@ export function recordBestScore(mapId, score) {
     return true;
   }
   return false;
+}
+
+export function recordEndlessWave(mapId, waveNum) {
+  if (!mapId) return false;
+  ensureSaveCollections();
+  const clean = Math.max(0, Math.floor(Number(waveNum) || 0));
+  const prev = saveData.endlessBestWave[mapId] || 0;
+  if (clean > prev) {
+    saveData.endlessBestWave[mapId] = clean;
+    persistSave();
+    return true;
+  }
+  return false;
+}
+
+export function getMaxEndlessWave() {
+  ensureSaveCollections();
+  return STAGES.reduce((max, s) => Math.max(max, saveData.endlessBestWave[s.id] || 0), 0);
 }
 
 export function getTotalStars() {
@@ -121,4 +157,13 @@ export function getUnlockedStoryCount() {
 
 export function getTotalStoryCount() {
   return 2 + STAGES.length + LORE_ARCHIVES.length;
+}
+
+export function getUnlockedMedalCount() {
+  ensureSaveCollections();
+  return MEDAL_DEFS.filter((m) => !!saveData.medals[m.id]).length;
+}
+
+export function getTotalMedalCount() {
+  return MEDAL_DEFS.length;
 }

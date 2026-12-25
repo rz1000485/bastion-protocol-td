@@ -47,6 +47,11 @@ export const state = {
   hoverTile: null,
   newlyUnlocked: new Set(),
   newlyUnlockedStory: new Set(),
+  newlyUnlockedMedals: new Set(),
+  runStats: {
+    peakTowers: 0,
+    orbitalUsed: false
+  },
   runFlags: {
     weatherRadioShown: false,
     crystalRadioShown: false,
@@ -101,6 +106,10 @@ export function resetRuntimeStateFields(startGold) {
   state.overdriveCd = 0;
   state.overdriveTimer = 0;
   state.specPreview = null;
+  state.runStats = {
+    peakTowers: 0,
+    orbitalUsed: false
+  };
   state.runFlags = {
     weatherRadioShown: false,
     crystalRadioShown: false,

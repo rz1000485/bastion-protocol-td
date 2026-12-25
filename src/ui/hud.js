@@ -15,10 +15,11 @@ export function showEndOverlay(isVictory, earnedStars = 0) {
   const stage = MAPS[state.mapId] || STAGES[0];
   const hasNext = isVictory && state.stageIndex < STAGES.length - 1;
   const best = saveData.bestScore[state.mapId] || 0;
+  const bestWave = saveData.endlessBestWave ? (saveData.endlessBestWave[state.mapId] || 0) : 0;
   const isNewBest = state.score > 0 && state.score >= best;
   if (state.endless && !isVictory) {
     els.endTitle.textContent = "无尽防线陷落";
-    els.endSubtitle.textContent = `已在「${stage.name}」无尽模式坚守至第 ${state.wave} 波${isNewBest ? "（新最高分纪录！）" : `（最高纪录 ${best} 分）`}。`;
+    els.endSubtitle.textContent = `已在「${stage.name}」无尽模式坚守至第 ${state.wave} 波（${bestWave > 0 ? `最高肃清 ${bestWave} 波 · ` : ""}${isNewBest ? "新最高分纪录！" : `最高纪录 ${best} 分`}）。`;
   } else {
     els.endTitle.textContent = isVictory ? `第 ${stage.code} 关胜利！` : "核心失守";
     els.endSubtitle.textContent = isVictory
@@ -46,7 +47,8 @@ export function updateUI() {
   if (els.codexNewDot) {
     const hasNewEnemy = state.newlyUnlocked && state.newlyUnlocked.size > 0;
     const hasNewStory = state.newlyUnlockedStory && state.newlyUnlockedStory.size > 0;
-    els.codexNewDot.classList.toggle("hidden", !(hasNewEnemy || hasNewStory));
+    const hasNewMedal = state.newlyUnlockedMedals && state.newlyUnlockedMedals.size > 0;
+    els.codexNewDot.classList.toggle("hidden", !(hasNewEnemy || hasNewStory || hasNewMedal));
   }
   if (els.weatherBadge) {
     if (state.weatherType === "none") {

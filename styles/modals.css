@@ -75,6 +75,11 @@
 .codex-card.is-new { border-color: #f59e0b; }
 .codex-card-top { display: flex; align-items: flex-start; gap: 10px; }
 .codex-portrait { width: 64px; height: 64px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); display: block; }
+.codex-medal-emblem { width: 56px; height: 56px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--border); display: block; }
+.medal-tier-bronze { color: #d97706; border-color: rgba(217, 119, 6, 0.45); }
+.medal-tier-silver { color: #94a3b8; border-color: rgba(148, 163, 184, 0.45); }
+.medal-tier-gold { color: #eab308; border-color: rgba(234, 179, 8, 0.5); }
+.medal-tier-prismatic { color: #22d3ee; border-color: rgba(34, 211, 238, 0.55); }
 .codex-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .codex-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 700; color: var(--fg); }
 .codex-role { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
