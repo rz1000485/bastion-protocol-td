@@ -1,4 +1,13 @@
-import { LOGICAL_W, LOGICAL_H, ORBITAL_COOLDOWN, ORBITAL_RADIUS, ORBITAL_DELAY } from "../config/constants.js";
+import {
+  LOGICAL_W,
+  LOGICAL_H,
+  TILE,
+  ORBITAL_COOLDOWN,
+  ORBITAL_RADIUS,
+  ORBITAL_DELAY,
+  OVERDRIVE_COOLDOWN,
+  OVERDRIVE_DURATION
+} from "../config/constants.js";
 import { distSq } from "../core/math.js";
 import { state } from "../core/state.js";
 import { addShake, addFloatText, addParticles } from "../core/effects.js";
@@ -20,6 +29,23 @@ export function triggerOrbitalStrike(x, y) {
     dmg: 180 + Math.max(1, state.wave) * 28
   });
   uiHooks.onToast("轨道打击信标已锁定");
+  uiHooks.onUiUpdate();
+  return true;
+}
+
+export function triggerOverdrive() {
+  if (state.gameOver || state.overdriveCd > 0) return false;
+  state.overdriveCd = OVERDRIVE_COOLDOWN;
+  state.overdriveTimer = OVERDRIVE_DURATION;
+  sound.play("overdrive");
+  const cx = state.coreTile[0] * TILE + TILE / 2;
+  const cy = state.coreTile[1] * TILE + TILE / 2;
+  state.pulses.push({ x: cx, y: cy, radius: 16, maxRadius: 240, color: "#22d3ee", life: 0.55, maxLife: 0.55 });
+  for (const t of state.towers) {
+    addParticles(t.x, t.y, "#38bdf8", 8, 95, 2.6);
+  }
+  addFloatText(cx, cy - 22, "全军超频!", "#38bdf8");
+  uiHooks.onToast("全军超频启动：全体炮塔攻速+35% / 射程+10% (5s)");
   uiHooks.onUiUpdate();
   return true;
 }
@@ -122,12 +148,29 @@ export function stepProjectiles(dt) {
             x: p.tx,
             y: p.ty,
             radius: p.splash * 0.65,
-            life: 2.5,
+            life: p.burnLife || 2.5,
             tick: 0.25,
-            tickDmg: Math.max(8, Math.round(p.dmg * 0.14)),
-            armorIgnore: 0.65,
+            tickDmg: Math.max(8, Math.round(p.dmg * (p.burnScale || 0.14))),
+            armorIgnore: p.burnArmorIgnore || 0.65,
             towerId: p.towerId
           });
+        }
+        if (p.clusterCount > 0) {
+          const cCount = p.clusterCount;
+          const cDmg = Math.round(p.dmg * (p.clusterDmgRatio || 0.45));
+          const cRad = p.clusterRadius || 48;
+          const cRadSq = cRad * cRad;
+          for (let k = 0; k < cCount; k++) {
+            const ang = (k * Math.PI * 2) / cCount + 0.4;
+            const cx = p.tx + Math.cos(ang) * (p.splash * 0.48);
+            const cy = p.ty + Math.sin(ang) * (p.splash * 0.48);
+            state.pulses.push({ x: cx, y: cy, radius: 5, maxRadius: cRad, color: "#fbbf24", life: 0.24, maxLife: 0.24 });
+            addParticles(cx, cy, "#fde047", 6, 85, 2.4);
+            for (const e of state.enemies) {
+              if (e.dead || distSq(cx, cy, e.x, e.y) > cRadSq) continue;
+              damageEnemy(e, cDmg, p.armorIgnore, srcTower);
+            }
+          }
         }
         state.projectiles.splice(i, 1);
       } else {

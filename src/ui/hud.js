@@ -6,7 +6,7 @@ import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
 import { saveData, getTotalStars, getUnlockedCount } from "../storage/saveManager.js";
 import { describeWave } from "../systems/waveSystem.js";
-import { getTowerStats, getTowerNextLevelStats } from "../systems/towerSystem.js";
+import { getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats } from "../systems/towerSystem.js";
 import { palette } from "../render/palette.js";
 import { els, towerButtons } from "./dom.js";
 
@@ -90,6 +90,22 @@ export function updateUI() {
     els.btnOrbital.textContent = state.orbitalMode ? "点击战场释放 (Esc)" : "轨道轰炸 (Q)";
   }
 
+  if (els.btnOverdrive) {
+    if (state.overdriveTimer > 0) {
+      els.btnOverdrive.disabled = true;
+      els.btnOverdrive.classList.add("is-active");
+      els.btnOverdrive.textContent = `超频生效 ${state.overdriveTimer.toFixed(1)}s`;
+    } else if (state.overdriveCd > 0) {
+      els.btnOverdrive.disabled = true;
+      els.btnOverdrive.classList.remove("is-active");
+      els.btnOverdrive.textContent = `超频冷却 ${Math.ceil(state.overdriveCd)}s`;
+    } else {
+      els.btnOverdrive.disabled = state.gameOver;
+      els.btnOverdrive.classList.remove("is-active");
+      els.btnOverdrive.textContent = "全军超频 (W)";
+    }
+  }
+
   els.btnSpeed.textContent = `${state.speed}x`;
   els.btnPause.textContent = state.paused ? "继续" : "暂停";
   if (els.btnTheme) els.btnTheme.textContent = palette.isLight ? "主题: 浅色" : "主题: 深色";
@@ -110,30 +126,58 @@ export function updateUI() {
   if (sel) {
     const def = TOWER_DEFS[sel.type];
     const st = getTowerStats(sel);
-    const nextSt = getTowerNextLevelStats(sel);
+    const activeSpec = sel.spec && def.specs ? def.specs[sel.spec] : null;
+    const canSpec = sel.level === 3 && !sel.spec && !!def.specs;
+    const previewSt = sel.level < 3
+      ? getTowerNextLevelStats(sel)
+      : (canSpec && state.specPreview ? getTowerSpecPreviewStats(sel, state.specPreview) : null);
     const rawLvl = def.levels[sel.level - 1];
     els.inspEmpty.classList.add("hidden");
     els.inspPanel.classList.remove("hidden");
     els.inspDot.style.backgroundColor = def.color;
     els.inspName.textContent = def.name;
-    els.inspLevel.textContent = `Lv.${sel.level}`;
+    els.inspLevel.classList.remove("badge-spec-a", "badge-spec-b");
+    if (activeSpec) {
+      els.inspLevel.textContent = `Lv.3·${activeSpec.short}`;
+      els.inspLevel.classList.add(sel.spec === "a" ? "badge-spec-a" : "badge-spec-b");
+    } else {
+      els.inspLevel.textContent = `Lv.${sel.level}`;
+    }
     if (els.inspBoost) els.inspBoost.classList.toggle("hidden", !sel.boosted);
     els.inspKills.textContent = `击杀 ${sel.kills}`;
-    if (nextSt) {
-      els.inspDmg.innerHTML = nextSt.dmg !== st.dmg ? `${st.dmg}<span class="stat-up">→${nextSt.dmg}</span>` : `${st.dmg}`;
-      els.inspRange.innerHTML = nextSt.range !== st.range ? `${st.range}<span class="stat-up">→${nextSt.range}</span>` : `${st.range}`;
-      els.inspRate.innerHTML = nextSt.rate !== st.rate ? `${st.rate.toFixed(2)}<span class="stat-up">→${nextSt.rate.toFixed(2)}s</span>` : `${st.rate.toFixed(2)}s`;
+    if (previewSt) {
+      els.inspDmg.innerHTML = previewSt.dmg !== st.dmg ? `${st.dmg}<span class="stat-up">→${previewSt.dmg}</span>` : `${st.dmg}`;
+      els.inspRange.innerHTML = previewSt.range !== st.range ? `${st.range}<span class="stat-up">→${previewSt.range}</span>` : `${st.range}`;
+      els.inspRate.innerHTML = previewSt.rate !== st.rate ? `${st.rate.toFixed(2)}<span class="stat-up">→${previewSt.rate.toFixed(2)}s</span>` : `${st.rate.toFixed(2)}s`;
     } else {
       els.inspDmg.textContent = `${st.dmg}`;
       els.inspRange.textContent = `${st.range}`;
       els.inspRate.textContent = `${st.rate.toFixed(2)}s`;
     }
-    els.inspPerk.textContent = def.perk;
+    els.inspPerk.textContent = activeSpec ? `【${activeSpec.name}】${activeSpec.desc}` : def.perk;
+    if (els.inspSpecRow) {
+      els.inspSpecRow.classList.toggle("hidden", !canSpec);
+      if (canSpec) {
+        const spA = def.specs.a;
+        const spB = def.specs.b;
+        if (els.specAName) els.specAName.textContent = `Z ${spA.name}`;
+        if (els.specACost) els.specACost.textContent = `${spA.cost}g`;
+        if (els.specADesc) els.specADesc.textContent = spA.summary;
+        if (els.btnSpecA) els.btnSpecA.disabled = state.gold < spA.cost;
+        if (els.specBName) els.specBName.textContent = `X ${spB.name}`;
+        if (els.specBCost) els.specBCost.textContent = `${spB.cost}g`;
+        if (els.specBDesc) els.specBDesc.textContent = spB.summary;
+        if (els.btnSpecB) els.btnSpecB.disabled = state.gold < spB.cost;
+      }
+    }
     els.btnTarget.textContent = `目标: ${TARGET_LABELS[sel.targetMode]}`;
     els.btnSell.textContent = `出售 ${Math.round(sel.invested * SELL_RATIO)}g`;
-    if (sel.level >= 3) {
+    if (activeSpec) {
       els.btnUpgrade.disabled = true;
-      els.btnUpgrade.textContent = "已满级";
+      els.btnUpgrade.textContent = "专精已觉醒";
+    } else if (sel.level >= 3) {
+      els.btnUpgrade.disabled = true;
+      els.btnUpgrade.textContent = "选择上方专精";
     } else {
       els.btnUpgrade.disabled = state.gold < rawLvl.upgCost;
       els.btnUpgrade.textContent = `升级 ${rawLvl.upgCost}g`;
@@ -141,5 +185,6 @@ export function updateUI() {
   } else {
     els.inspEmpty.classList.remove("hidden");
     els.inspPanel.classList.add("hidden");
+    if (els.inspSpecRow) els.inspSpecRow.classList.add("hidden");
   }
 }

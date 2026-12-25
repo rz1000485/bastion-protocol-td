@@ -1,4 +1,5 @@
 import { ENEMY_DEFS } from "../data/enemies.js";
+import { TOWER_DEFS } from "../data/towers.js";
 import { distSq } from "../core/math.js";
 import { state } from "../core/state.js";
 import { addShake, addFloatText, addParticles } from "../core/effects.js";
@@ -40,6 +41,7 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
     slowPct: 0,
     slowTimer: 0,
     brittleTimer: 0,
+    brittlePct: 0,
     shredAmount: 0,
     shredTimer: 0,
     stunTimer: 0,
@@ -64,10 +66,23 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
 export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) {
   if (enemy.dead) return 0;
   const srcType = sourceTower ? sourceTower.type : null;
+  const specDef = (sourceTower && sourceTower.spec && TOWER_DEFS[srcType] && TOWER_DEFS[srcType].specs)
+    ? TOWER_DEFS[srcType].specs[sourceTower.spec]
+    : null;
   let dmg = rawDmg;
+  if (specDef) {
+    if (specDef.execBonus && enemy.maxHp > 0 && enemy.hp / enemy.maxHp <= 0.4) {
+      dmg *= (1 + specDef.execBonus);
+    }
+    if (specDef.giantSlayer && (enemy.type === "titan" || enemy.maxShield > 0)) {
+      dmg *= (1 + specDef.giantSlayer);
+    }
+  }
   if (enemy.shield > 0) {
     enemy.shieldRegenDelay = 3.0;
-    const shieldMult = (srcType === "tesla" || srcType === "railgun" || armorIgnore >= 1) ? 2.2 : 1.0;
+    const shieldMult = (specDef && specDef.shieldMult)
+      ? specDef.shieldMult
+      : ((srcType === "tesla" || srcType === "railgun" || armorIgnore >= 1) ? 2.2 : 1.0);
     const shieldHit = dmg * shieldMult;
     const absorbed = Math.min(enemy.shield, shieldHit);
     enemy.shield -= absorbed;
@@ -77,7 +92,9 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
   }
   const effArmor = Math.max(0, enemy.armor - (enemy.shredTimer > 0 ? enemy.shredAmount : 0)) * (1 - armorIgnore);
   let hpDmg = armorIgnore >= 1 ? dmg : Math.max(dmg * 0.2, dmg - effArmor);
-  if (enemy.slowTimer > 0 && enemy.brittleTimer > 0) hpDmg *= 1.15;
+  if (enemy.slowTimer > 0 && enemy.brittleTimer > 0) {
+    hpDmg *= (1 + (enemy.brittlePct || 0.15));
+  }
   enemy.hp -= hpDmg;
   enemy.hitFlash = 0.08;
   if (enemy.hp <= 0) {
@@ -108,7 +125,7 @@ export function stepEnemies(dt) {
     if (e.dead) { state.enemies.splice(i, 1); continue; }
     if (e.hitFlash > 0) e.hitFlash -= dt;
     if (e.slowTimer > 0) { e.slowTimer -= dt; if (e.slowTimer <= 0) e.slowPct = 0; }
-    if (e.brittleTimer > 0) e.brittleTimer -= dt;
+    if (e.brittleTimer > 0) { e.brittleTimer -= dt; if (e.brittleTimer <= 0) e.brittlePct = 0; }
     if (e.shredTimer > 0) { e.shredTimer -= dt; if (e.shredTimer <= 0) e.shredAmount = 0; }
     if (e.stunTimer > 0) e.stunTimer -= dt;
 

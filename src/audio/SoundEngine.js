@@ -92,6 +92,8 @@ export class SoundEngine {
       case "radio":    if (this.canPlay("radio", 220)) { this.tone(740, 980, 0.07, "sine", 0.045); setTimeout(() => this.ctx && !this.muted && this.tone(1040, 860, 0.08, "triangle", 0.035), 65); } break;
       case "type":     if (this.canPlay("type", 45)) this.tone(620, 540, 0.025, "sine", 0.018); break;
       case "fanfare":  if (this.canPlay("fanfare", 400)) { this.tone(523, 659, 0.16, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(659, 784, 0.18, "triangle", 0.06), 130); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1046, 0.28, "sine", 0.065), 270); } break;
+      case "specialize": if (this.canPlay("specialize", 120)) { this.tone(523, 784, 0.12, "triangle", 0.065); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1174, 0.18, "sine", 0.06), 80); } break;
+      case "overdrive": if (this.canPlay("overdrive", 250)) { this.tone(330, 660, 0.16, "sawtooth", 0.05); setTimeout(() => this.ctx && !this.muted && this.tone(660, 990, 0.22, "triangle", 0.06), 95); } break;
     }
   }
 }

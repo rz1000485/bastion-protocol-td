@@ -71,6 +71,7 @@
         <div class="btn-group">
           <button id="btn-start-wave" type="button" class="btn btn-primary">开始第 1 波</button>
           <button id="btn-orbital" type="button" class="btn btn-danger" title="快捷键 Q">轨道轰炸 (Q)</button>
+          <button id="btn-overdrive" type="button" class="btn btn-overdrive" title="快捷键 W：全体炮塔攻速+35%、射程+10% 并免疫暴风雪冻缓 (5s)">全军超频 (W)</button>
           <button id="btn-speed" type="button" class="btn">1x</button>
           <button id="btn-pause" type="button" class="btn" title="快捷键 Space">暂停</button>
         </div>
@@ -174,6 +175,7 @@
             <div class="kbd-row">
               <span><kbd>B</kbd> 简报</span>
               <span><kbd>Q</kbd> 轰炸</span>
+              <span><kbd>W</kbd> 超频</span>
               <span><kbd>U</kbd> 升级</span>
               <span><kbd>S</kbd> 出售</span>
               <span><kbd>Esc</kbd> 取消</span>
@@ -196,6 +198,16 @@
               <div class="insp-cell"><div class="lbl">间隔</div><div id="insp-rate" class="val">0.18s</div></div>
             </div>
             <div id="insp-perk" class="insp-perk"></div>
+            <div id="insp-spec-row" class="insp-spec-row hidden">
+              <button id="btn-spec-a" type="button" class="spec-btn spec-btn-a" title="快捷键 Z">
+                <div class="spec-btn-head"><span id="spec-a-name">专精 A</span><span id="spec-a-cost" class="spec-cost">240g</span></div>
+                <div id="spec-a-desc" class="spec-desc"></div>
+              </button>
+              <button id="btn-spec-b" type="button" class="spec-btn spec-btn-b" title="快捷键 X">
+                <div class="spec-btn-head"><span id="spec-b-name">专精 B</span><span id="spec-b-cost" class="spec-cost">260g</span></div>
+                <div id="spec-b-desc" class="spec-desc"></div>
+              </button>
+            </div>
             <div class="insp-actions">
               <button id="btn-upgrade-tower" type="button" class="btn btn-success">升级 70g</button>
               <button id="btn-target-mode" type="button" class="btn">目标: 最前</button>

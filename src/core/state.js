@@ -61,6 +61,9 @@ export const state = {
   shakeMaxTime: 0,
   shakeMag: 0,
   upgradePreview: false,
+  overdriveCd: 0,
+  overdriveTimer: 0,
+  specPreview: null,
   nextId: 1
 };
 
@@ -95,6 +98,9 @@ export function resetRuntimeStateFields(startGold) {
   state.shakeMaxTime = 0;
   state.shakeMag = 0;
   state.upgradePreview = false;
+  state.overdriveCd = 0;
+  state.overdriveTimer = 0;
+  state.specPreview = null;
   state.runFlags = {
     weatherRadioShown: false,
     crystalRadioShown: false,

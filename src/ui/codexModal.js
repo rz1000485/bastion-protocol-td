@@ -112,7 +112,9 @@ export function renderCodexModal() {
           <span>Lv.2(+${l1.upgCost}g): <b>${l2.dmg}</b>伤 / ${l2.range}距 / ${l2.rate.toFixed(2)}s</span>
           <span>Lv.3(+${l2.upgCost}g): <b>${l3.dmg}</b>伤 / ${l3.range}距 / ${l3.rate.toFixed(2)}s</span>
         </div>
-        <div class="codex-trait"><strong>专精：</strong>${t.perk}</div>`;
+        <div class="codex-trait"><strong>专精：</strong>${t.perk}</div>
+        ${t.specs ? `<div class="codex-trait"><strong>专精A (${t.specs.a.name} +${t.specs.a.cost}g)：</strong>${t.specs.a.desc}</div>
+        <div class="codex-trait"><strong>专精B (${t.specs.b.name} +${t.specs.b.cost}g)：</strong>${t.specs.b.desc}</div>` : ""}`;
       els.codexContent.appendChild(card);
     }
     const orb = document.createElement("div");
@@ -120,6 +122,11 @@ export function renderCodexModal() {
     orb.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#dc2626;margin-right:6px;"></span>轨道轰炸（快捷键 Q）</span><span class="codex-role">冷却 22s</span></div>
       <div class="codex-trait">免费指挥官技能，半径 95px，0.5s 激光信标预警后造成 <strong>180 + 波次×28</strong> 点真实伤害并眩晕目标（泰坦领主上限 0.3s）。</div>`;
     els.codexContent.appendChild(orb);
+    const ovd = document.createElement("div");
+    ovd.className = "codex-card";
+    ovd.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#0284c7;margin-right:6px;"></span>全军超频（快捷键 W）</span><span class="codex-role">冷却 26s · 持续 5s</span></div>
+      <div class="codex-trait">免费指挥官技能，立即使场上全体炮塔<strong>攻速 +35%（间隔×0.74）/ 射程 +10%</strong>，并在持续期间免疫极寒暴风雪减速影响。</div>`;
+    els.codexContent.appendChild(ovd);
   } else {
     const archive = getStoryArchiveData();
 

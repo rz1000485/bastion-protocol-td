@@ -51,8 +51,8 @@ import {
 import { palette, syncThemePalette, toggleTheme } from "../src/render/palette.js";
 import { addShake } from "../src/core/effects.js";
 import { waveHpMultiplier } from "../src/systems/waveSystem.js";
-import { getTowerNextLevelStats, fireTower } from "../src/systems/towerSystem.js";
-import { stepProjectiles } from "../src/systems/combatSystem.js";
+import { getTowerNextLevelStats, getTowerSpecPreviewStats, fireTower, specializeTower } from "../src/systems/towerSystem.js";
+import { stepProjectiles, triggerOverdrive } from "../src/systems/combatSystem.js";
 import { prepareHiDPICanvas } from "../src/render/canvasUtils.js";
 import { renderCharacterAvatar } from "../src/render/characterAvatarRenderer.js";
 import { els } from "../src/ui/dom.js";
@@ -701,5 +701,194 @@ describe("Bug Fixes, Balance, HiDPI & Modal Isolation", () => {
       els.storyModal = prevStory;
       els.endOverlay = prevEnd;
     }
+  });
+});
+
+describe("Phase 2: Dual-Branch Lv.3 Specializations & Tactical Overdrive", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage1");
+    state.gold = 10000;
+    registerUiHooks({ onRadio: () => {}, onToast: () => {}, onUiUpdate: () => {}, onCodexRefresh: () => {}, onEndOverlay: () => {} });
+  });
+
+  it("enforces specialization lifecycle, investment refund, and boosted/weather preview stats", () => {
+    resetGame("stage5");
+    state.gold = 10000;
+    const cryo = placeTower("cryo", 5, 5); // boosted tile on stage5
+    assert.ok(cryo && cryo.boosted);
+    assert.equal(specializeTower(cryo.id, "a"), false); // Lv.1 rejected
+    assert.equal(upgradeTower(cryo.id), true);
+    assert.equal(specializeTower(cryo.id, "a"), false); // Lv.2 rejected
+    assert.equal(upgradeTower(cryo.id), true);
+    assert.equal(specializeTower(cryo.id, "z"), false); // invalid branch rejected
+
+    state.weatherActive = true;
+    const prevA = getTowerSpecPreviewStats(cryo, "a");
+    const spA = TOWER_DEFS.cryo.specs.a;
+    assert.ok(prevA);
+    assert.equal(prevA.dmg, Math.round(Math.round(spA.dmg * 1.25) * 1.30));
+    assert.equal(prevA.range, Math.round(Math.round(spA.range * 1.15) * 1.25));
+    assert.equal(prevA.rate, +(spA.rate * 0.82).toFixed(3));
+
+    const goldBefore = state.gold;
+    state.gold = spA.cost - 1;
+    assert.equal(specializeTower(cryo.id, "a"), false); // insufficient gold
+    state.gold = goldBefore;
+
+    assert.equal(specializeTower(cryo.id, "a"), true);
+    assert.equal(cryo.spec, "a");
+    assert.equal(state.gold, goldBefore - spA.cost);
+    assert.equal(specializeTower(cryo.id, "b"), false); // already specialized
+    assert.equal(getTowerSpecPreviewStats(cryo, "b"), null);
+
+    const invested = cryo.invested;
+    const refund = sellTower(cryo.id);
+    assert.equal(refund, Math.round(invested * SELL_RATIO));
+  });
+
+  it("applies all 5 towers' A/B specialization mechanics accurately", () => {
+    // 1. Vulcan: storm vs sniper (armorIgnore + execBonus)
+    const vStorm = placeTower("vulcan", 0, 0);
+    upgradeTower(vStorm.id); upgradeTower(vStorm.id);
+    specializeTower(vStorm.id, "a");
+    assert.equal(getTowerStats(vStorm).rate, 0.08);
+    assert.equal(getTowerStats(vStorm).shred, 4);
+
+    const vSniper = placeTower("vulcan", 1, 0);
+    upgradeTower(vSniper.id); upgradeTower(vSniper.id);
+    specializeTower(vSniper.id, "b");
+    const execTarget = spawnEnemy("bastion", 0, 1);
+    execTarget.hp = Math.floor(execTarget.maxHp * 0.35);
+    const execDmg = damageEnemy(execTarget, 68, 0.35, vSniper);
+    // 68 * 1.35 - 10 * (1 - 0.35) = 91.8 - 6.5 = 85.3
+    assert.ok(Math.abs(execDmg - 85.3) < 0.01, `expected sniper exec dmg ~85.3, got ${execDmg}`);
+
+    // 2. Cryo: zero (brittle 25% + freeze every 3rd pulse) vs nova (1.8x shield + regenBlock)
+    const cZero = placeTower("cryo", 2, 0);
+    upgradeTower(cZero.id); upgradeTower(cZero.id);
+    specializeTower(cZero.id, "a");
+    const cWalker = spawnEnemy("walker", 0, 1, { segIndex: 0, x: cZero.x + 30, y: cZero.y, progress: 1 });
+    cWalker.hp = 500;
+    const czStats = getTowerStats(cZero);
+    fireTower(cZero, cWalker, czStats);
+    assert.equal(cWalker.brittlePct, 0.25);
+    assert.equal(cWalker.stunTimer, 0);
+    fireTower(cZero, cWalker, czStats);
+    fireTower(cZero, cWalker, czStats);
+    assert.ok(cWalker.stunTimer >= 0.22);
+
+    const cNova = placeTower("cryo", 3, 0);
+    upgradeTower(cNova.id); upgradeTower(cNova.id);
+    specializeTower(cNova.id, "b");
+    const cShield = spawnEnemy("shielder", 0, 1, { segIndex: 0, x: cNova.x + 30, y: cNova.y, progress: 2 });
+    cShield.shield = 500;
+    cShield.maxShield = 500;
+    const startSh = cShield.shield;
+    fireTower(cNova, cShield, getTowerStats(cNova));
+    assert.ok(Math.abs(cShield.shield - (startSh - 62 * 1.8)) < 0.01, `expected nova shield hit ~${62 * 1.8}, got ${startSh - cShield.shield}`);
+    assert.equal(cShield.shieldRegenDelay, 4.5);
+
+    // 3. Mortar: napalm (burnLife 3.6 + 0.24 scale) vs cluster (3 extra pulses & splash)
+    const mNapalm = placeTower("mortar", 4, 0);
+    upgradeTower(mNapalm.id); upgradeTower(mNapalm.id);
+    specializeTower(mNapalm.id, "a");
+    const mnStats = getTowerStats(mNapalm);
+    state.burnZones = [];
+    state.projectiles.push({
+      kind: "shell", sx: mNapalm.x, sy: mNapalm.y, x: mNapalm.x, y: mNapalm.y,
+      tx: 600, ty: 300, t: 0.99, dur: 0.5, dmg: mnStats.dmg, splash: mnStats.splash,
+      armorIgnore: mnStats.armorIgnore, burn: true,
+      burnScale: mnStats.burnScale, burnLife: mnStats.burnLife, burnArmorIgnore: mnStats.burnArmorIgnore,
+      clusterCount: 0, towerId: mNapalm.id
+    });
+    stepProjectiles(0.05);
+    assert.equal(state.burnZones.length, 1);
+    assert.equal(state.burnZones[0].life, 3.6);
+    assert.equal(state.burnZones[0].tickDmg, Math.round(mnStats.dmg * 0.24));
+
+    const mCluster = placeTower("mortar", 5, 0);
+    upgradeTower(mCluster.id); upgradeTower(mCluster.id);
+    specializeTower(mCluster.id, "b");
+    const mcStats = getTowerStats(mCluster);
+    state.pulses = [];
+    const clusterTarget = spawnEnemy("walker", 0, 1, { segIndex: 0, x: 700 + Math.cos(0.4) * (mcStats.splash * 0.48), y: 300 + Math.sin(0.4) * (mcStats.splash * 0.48), progress: 3 });
+    clusterTarget.hp = 1000;
+    state.projectiles.push({
+      kind: "shell", sx: mCluster.x, sy: mCluster.y, x: mCluster.x, y: mCluster.y,
+      tx: 700, ty: 300, t: 0.99, dur: 0.5, dmg: mcStats.dmg, splash: mcStats.splash,
+      armorIgnore: mcStats.armorIgnore, burn: true,
+      clusterCount: mcStats.clusterCount, clusterDmgRatio: mcStats.clusterDmgRatio, clusterRadius: mcStats.clusterRadius,
+      towerId: mCluster.id
+    });
+    stepProjectiles(0.05);
+    // 1 main pulse + 3 cluster pulses = 4
+    assert.equal(state.pulses.length, 4);
+    assert.ok(clusterTarget.hp < 1000);
+
+    // 4. Tesla: tempest (chains across >5 enemies) vs overload (3.0x shield + plasma splash)
+    const tTempest = placeTower("tesla", 6, 0);
+    upgradeTower(tTempest.id); upgradeTower(tTempest.id);
+    specializeTower(tTempest.id, "a");
+    state.enemies = [];
+    const line = [];
+    for (let i = 0; i < 7; i++) {
+      const en = spawnEnemy("walker", 0, 1, { segIndex: 0, x: 200 + i * 55, y: 100, progress: 10 - i });
+      en.hp = 1000;
+      line.push(en);
+    }
+    fireTower(tTempest, line[0], getTowerStats(tTempest));
+    assert.equal(line.filter((e) => e.hp < 1000).length, 7);
+
+    const tOverload = placeTower("tesla", 7, 0);
+    upgradeTower(tOverload.id); upgradeTower(tOverload.id);
+    specializeTower(tOverload.id, "b");
+    state.enemies = [];
+    const shPrimary = spawnEnemy("shielder", 0, 1, { segIndex: 0, x: 450, y: 120, progress: 10 });
+    shPrimary.shield = 1000; shPrimary.maxShield = 1000;
+    const bystander = spawnEnemy("walker", 0, 1, { segIndex: 0, x: 480, y: 120, progress: 9 });
+    bystander.hp = 1000;
+    const toStats = getTowerStats(tOverload);
+    fireTower(tOverload, shPrimary, toStats);
+    assert.equal(shPrimary.shield, 1000 - toStats.dmg * 3.0);
+    assert.ok(bystander.hp < 1000);
+
+    // 5. Railgun: annihilator (+25% giantSlayer vs titan/shielded) vs hyper (0.98s rate)
+    const rAnn = placeTower("railgun", 8, 0);
+    upgradeTower(rAnn.id); upgradeTower(rAnn.id);
+    specializeTower(rAnn.id, "a");
+    const boss = spawnEnemy("titan", 0, 1);
+    boss.hp = 10000;
+    const rDmg = damageEnemy(boss, 520, 1.0, rAnn);
+    assert.equal(rDmg, 650);
+
+    const rHyper = placeTower("railgun", 9, 0);
+    upgradeTower(rHyper.id); upgradeTower(rHyper.id);
+    specializeTower(rHyper.id, "b");
+    assert.equal(getTowerStats(rHyper).rate, 0.98);
+  });
+
+  it("activates Tactical Overdrive with range/rate buffs, blizzard immunity, cooldown lock, and decay", () => {
+    resetGame("stage5");
+    state.gold = 2000;
+    const vulcan = placeTower("vulcan", 0, 0);
+    state.weatherActive = true;
+    const slowedStats = getTowerStats(vulcan);
+    assert.equal(slowedStats.rate, +(TOWER_DEFS.vulcan.levels[0].rate * 1.15).toFixed(3));
+
+    assert.equal(triggerOverdrive(), true);
+    assert.equal(state.overdriveTimer, 5.0);
+    assert.equal(state.overdriveCd, 26);
+    assert.equal(triggerOverdrive(), false); // blocked on cooldown
+
+    const ovdStats = getTowerStats(vulcan);
+    assert.equal(ovdStats.range, Math.round(TOWER_DEFS.vulcan.levels[0].range * 1.10));
+    // Immune to blizzard 1.15x slowdown while Overdrive is active!
+    assert.equal(ovdStats.rate, +(TOWER_DEFS.vulcan.levels[0].rate * 0.74).toFixed(3));
+
+    state.waveActive = true;
+    stepSimulation(0.05);
+    assert.ok(state.overdriveTimer < 5.0);
+    assert.ok(state.overdriveCd < 26);
   });
 });

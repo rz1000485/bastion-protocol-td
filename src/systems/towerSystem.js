@@ -31,6 +31,8 @@ export function placeTower(typeId, gx, gy) {
     x: gx * TILE + TILE / 2,
     y: gy * TILE + TILE / 2,
     level: 1,
+    spec: null,
+    pulseCount: 0,
     invested: def.cost,
     boosted,
     targetMode: "first",
@@ -48,10 +50,12 @@ export function placeTower(typeId, gx, gy) {
   return tower;
 }
 
-export function getTowerStats(tower, levelOverride = tower.level) {
-  const levels = TOWER_DEFS[tower.type].levels;
+export function getTowerStats(tower, levelOverride = tower.level, specOverride = tower.spec) {
+  const def = TOWER_DEFS[tower.type];
+  const levels = def.levels;
   const lvlIdx = Math.max(0, Math.min(levels.length - 1, levelOverride - 1));
-  const base = levels[lvlIdx];
+  const specDef = levelOverride >= 3 && specOverride && def.specs ? def.specs[specOverride] : null;
+  const base = specDef ? { ...levels[lvlIdx], ...specDef } : levels[lvlIdx];
   let dmg = base.dmg;
   let range = base.range;
   let rate = base.rate;
@@ -65,7 +69,7 @@ export function getTowerStats(tower, levelOverride = tower.level) {
         dmg = Math.round(dmg * 1.30);
         range = Math.round(range * 1.25);
         rate = +(rate * 0.82).toFixed(3);
-      } else {
+      } else if (state.overdriveTimer <= 0) {
         rate = +(rate * 1.15).toFixed(3);
       }
     } else if (state.weatherType === "ionstorm") {
@@ -74,12 +78,44 @@ export function getTowerStats(tower, levelOverride = tower.level) {
       }
     }
   }
+  if (state.overdriveTimer > 0) {
+    range = Math.round(range * 1.10);
+    rate = +(rate * 0.74).toFixed(3);
+  }
   return { ...base, dmg, range, rate };
 }
 
 export function getTowerNextLevelStats(tower) {
   if (!tower || tower.level >= 3) return null;
   return getTowerStats(tower, tower.level + 1);
+}
+
+export function getTowerSpecPreviewStats(tower, branchKey) {
+  if (!tower || tower.level < 3 || tower.spec) return null;
+  const def = TOWER_DEFS[tower.type];
+  if (!def || !def.specs || !def.specs[branchKey]) return null;
+  return getTowerStats(tower, 3, branchKey);
+}
+
+export function specializeTower(towerId, branchKey) {
+  const tower = state.towers.find((t) => t.id === towerId);
+  if (!tower || tower.level < 3 || tower.spec) return false;
+  const def = TOWER_DEFS[tower.type];
+  const spec = def && def.specs ? def.specs[branchKey] : null;
+  if (!spec) return false;
+  if (state.gold < spec.cost) {
+    uiHooks.onToast("金币不足，无法进阶专精");
+    return false;
+  }
+  state.gold -= spec.cost;
+  tower.invested += spec.cost;
+  tower.spec = branchKey;
+  state.specPreview = null;
+  sound.play("specialize");
+  addParticles(tower.x, tower.y, branchKey === "a" ? "#fbbf24" : "#38bdf8", 22, 135, 3.8);
+  addFloatText(tower.x, tower.y - 22, spec.name, branchKey === "a" ? "#fbbf24" : "#38bdf8");
+  uiHooks.onUiUpdate();
+  return true;
 }
 
 export function upgradeTower(towerId) {
@@ -119,6 +155,7 @@ export function sellTower(towerId) {
   if (state.selectedTowerId === towerId) {
     state.selectedTowerId = null;
     state.upgradePreview = false;
+    state.specPreview = null;
   }
   sound.play("sell");
   addParticles(tower.x, tower.y, "#eab308", 10, 75, 2.8);
@@ -182,22 +219,34 @@ export function fireTower(tower, target, stats) {
       kind: "bullet", x: mx, y: my,
       targetId: isCry ? null : target.id,
       crystalId: isCry ? target.crystal.id : null,
-      tx, ty, speed: 560, dmg: stats.dmg, armorIgnore: 0,
+      tx, ty, speed: 560, dmg: stats.dmg, armorIgnore: stats.armorIgnore || 0,
       shred: stats.shred || 0, shredDur: stats.shredDur || 0,
-      color: "#fbbf24", towerId: tower.id
+      color: tower.spec === "b" ? "#fb923c" : "#fbbf24", towerId: tower.id
     });
     addParticles(mx, my, "#fde68a", 3, 75, 2);
   } else if (tower.type === "cryo") {
     sound.play("cryo");
-    state.pulses.push({ x: tower.x, y: tower.y, radius: 14, maxRadius: stats.range, color: "#06b6d4", life: 0.36, maxLife: 0.36 });
+    tower.pulseCount = (tower.pulseCount || 0) + 1;
+    const doFreeze = !!(stats.freezeEvery && tower.pulseCount % stats.freezeEvery === 0);
+    state.pulses.push({ x: tower.x, y: tower.y, radius: 14, maxRadius: stats.range, color: tower.spec === "b" ? "#38bdf8" : "#06b6d4", life: 0.36, maxLife: 0.36 });
     const rSq = stats.range * stats.range;
+    const slowCap = stats.titanSlowCap || 0.25;
     for (const e of state.enemies) {
       if (e.dead || distSq(tower.x, tower.y, e.x, e.y) > rSq) continue;
-      const capSlow = e.type === "titan" ? Math.min(0.25, stats.slow) : stats.slow;
+      const capSlow = e.type === "titan" ? Math.min(slowCap, stats.slow) : stats.slow;
       if (capSlow >= e.slowPct || e.slowTimer <= 0.1) e.slowPct = capSlow;
       e.slowTimer = Math.max(e.slowTimer, stats.slowDur);
-      if (stats.brittle) e.brittleTimer = Math.max(e.brittleTimer, stats.slowDur);
+      if (stats.brittle) {
+        e.brittleTimer = Math.max(e.brittleTimer, stats.slowDur);
+        e.brittlePct = Math.max(e.brittlePct || 0, stats.brittlePct || 0.15);
+      }
+      if (doFreeze && e.type !== "titan") {
+        e.stunTimer = Math.max(e.stunTimer, stats.freezeStun || 0.22);
+      }
       damageEnemy(e, stats.dmg, 0.25, tower);
+      if (stats.regenBlock && e.maxShield > 0) {
+        e.shieldRegenDelay = Math.max(e.shieldRegenDelay, stats.regenBlock);
+      }
     }
     if (state.waveActive && state.markedCrystalId !== null) {
       const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
@@ -211,7 +260,14 @@ export function fireTower(tower, target, stats) {
     state.projectiles.push({
       kind: "shell", sx: mx, sy: my, x: mx, y: my, tx, ty,
       t: 0, dur: flight, dmg: stats.dmg, splash: stats.splash,
-      armorIgnore: stats.armorIgnore, burn: !!stats.burn, towerId: tower.id
+      armorIgnore: stats.armorIgnore, burn: !!stats.burn,
+      burnScale: stats.burnScale || 0.14,
+      burnLife: stats.burnLife || 2.5,
+      burnArmorIgnore: stats.burnArmorIgnore || 0.65,
+      clusterCount: stats.clusterCount || 0,
+      clusterDmgRatio: stats.clusterDmgRatio || 0.45,
+      clusterRadius: stats.clusterRadius || 48,
+      towerId: tower.id
     });
   } else if (tower.type === "tesla") {
     sound.play("tesla");
@@ -225,10 +281,24 @@ export function fireTower(tower, target, stats) {
         target.stunTimer = Math.max(target.stunTimer, target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
       }
       damageEnemy(target, curDmg, 1.0, tower);
+      if (stats.arcSplash) {
+        const sRad = stats.arcSplash;
+        const sRadSq = sRad * sRad;
+        const sDmg = Math.round(stats.dmg * (stats.arcSplashRatio || 0.35));
+        state.pulses.push({ x: target.x, y: target.y, radius: 8, maxRadius: sRad, color: "#38bdf8", life: 0.26, maxLife: 0.26 });
+        for (const e of state.enemies) {
+          if (e.dead || e.id === target.id) continue;
+          if (distSq(target.x, target.y, e.x, e.y) <= sRadSq) {
+            damageEnemy(e, sDmg, 1.0, tower);
+          }
+        }
+      }
       let last = target;
-      const jumpSq = 110 * 110;
+      const jumpR = stats.jumpRange || 110;
+      const jumpSq = jumpR * jumpR;
+      const chainDecay = stats.chainDecay || 0.8;
       for (let c = 1; c < stats.chains; c++) {
-        curDmg *= 0.8;
+        curDmg *= chainDecay;
         let nextE = null;
         let bestDSq = jumpSq;
         for (const e of state.enemies) {
@@ -252,7 +322,7 @@ export function fireTower(tower, target, stats) {
     sound.play("railgun");
     const ex = tower.x + Math.cos(tower.angle) * stats.range;
     const ey = tower.y + Math.sin(tower.angle) * stats.range;
-    state.beams.push({ x1: tower.x, y1: tower.y, x2: ex, y2: ey, width: stats.beamW, life: 0.28, maxLife: 0.28 });
+    state.beams.push({ x1: tower.x, y1: tower.y, x2: ex, y2: ey, width: stats.beamW, life: 0.28, maxLife: 0.28, spec: tower.spec || null });
     const dx = Math.cos(tower.angle);
     const dy = Math.sin(tower.angle);
     for (const e of state.enemies) {

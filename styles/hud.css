@@ -65,6 +65,9 @@ h1 {
 .btn-primary:hover:not(:disabled) { background: #b45309; opacity: 0.94; }
 .btn-danger { background: var(--crimson); color: #ffffff; border-color: transparent; }
 .btn-danger:hover:not(:disabled) { background: var(--crimson-hover); }
+.btn-overdrive { background: #0284c7; color: #ffffff; border-color: transparent; }
+.btn-overdrive:hover:not(:disabled) { background: #0369a1; }
+.btn-overdrive.is-active { background: #0891b2; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35); }
 .btn-success { background: var(--emerald); color: #ffffff; border-color: transparent; }
 .btn-success:hover:not(:disabled) { background: var(--emerald-hover); }
 .btn-sell {

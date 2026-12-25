@@ -30,11 +30,13 @@ import {
   placeTower,
   getTowerStats,
   getTowerNextLevelStats,
+  getTowerSpecPreviewStats,
   upgradeTower,
+  specializeTower,
   cycleTargetMode,
   sellTower
 } from "./systems/towerSystem.js";
-import { triggerOrbitalStrike } from "./systems/combatSystem.js";
+import { triggerOrbitalStrike, triggerOverdrive } from "./systems/combatSystem.js";
 import { stepSimulation } from "./systems/simulation.js";
 import { evaluateLoreUnlocks } from "./systems/storySystem.js";
 import { initTheme, syncThemePalette, toggleTheme } from "./render/palette.js";
@@ -111,8 +113,9 @@ if (typeof window !== "undefined") {
     state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, saveData,
     CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
     buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
-    canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, upgradeTower, cycleTargetMode, sellTower,
-    spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike,
+    canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats,
+    upgradeTower, specializeTower, cycleTargetMode, sellTower,
+    spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike, triggerOverdrive,
     stepSimulation, render, renderMiniMap, renderEnemyPortrait,
     renderCharacterAvatar, renderStoryBannerArt, syncThemePalette, toggleTheme,
     openStageModal, closeStageModal, openCodexModal, closeCodexModal,

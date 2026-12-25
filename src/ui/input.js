@@ -5,8 +5,8 @@ import { sound } from "../audio/SoundEngine.js";
 import { resetGame } from "../systems/mapSystem.js";
 import { startNextWave } from "../systems/waveSystem.js";
 import { toggleCrystalMark } from "../systems/crystalSystem.js";
-import { placeTower, upgradeTower, cycleTargetMode, sellTower } from "../systems/towerSystem.js";
-import { triggerOrbitalStrike } from "../systems/combatSystem.js";
+import { placeTower, upgradeTower, specializeTower, cycleTargetMode, sellTower } from "../systems/towerSystem.js";
+import { triggerOrbitalStrike, triggerOverdrive } from "../systems/combatSystem.js";
 import { getCanvas, resizeCanvas } from "../render/canvasUtils.js";
 import { syncThemePalette, toggleTheme } from "../render/palette.js";
 import { render } from "../render/battlefieldRenderer.js";
@@ -56,7 +56,10 @@ export function handleCanvasClick(clientX, clientY) {
 
   const existing = state.towers.find((t) => t.gx === gx && t.gy === gy);
   if (existing) {
-    if (state.selectedTowerId !== existing.id) state.upgradePreview = false;
+    if (state.selectedTowerId !== existing.id) {
+      state.upgradePreview = false;
+      state.specPreview = null;
+    }
     state.selectedTowerId = existing.id;
     state.selectedBuild = null;
     updateUI();
@@ -67,11 +70,13 @@ export function handleCanvasClick(clientX, clientY) {
     if (!placed && state.grid[gy] && state.grid[gy][gx] !== 0 && state.grid[gy][gx] !== 3) {
       state.selectedTowerId = null;
       state.upgradePreview = false;
+      state.specPreview = null;
       updateUI();
     }
   } else {
     state.selectedTowerId = null;
     state.upgradePreview = false;
+    state.specPreview = null;
     updateUI();
   }
 }
@@ -116,17 +121,20 @@ export function handleGlobalKeyDown(e) {
   if (isEndOverlayOpen()) {
     return;
   }
-  if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
-  else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
-  else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
-  else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
-  else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
+  else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
+  else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
+  else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
+  else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; state.specPreview = null; updateUI(); }
   else if (k === "q") {
     if (state.orbitalCd <= 0 && !state.gameOver) {
       state.orbitalMode = !state.orbitalMode;
       if (state.orbitalMode) state.selectedBuild = null;
       updateUI();
     }
+  } else if (k === "w") {
+    sound.unlock();
+    triggerOverdrive();
   } else if (k === "b") {
     sound.unlock();
     openCurrentStageBriefing();
@@ -138,6 +146,12 @@ export function handleGlobalKeyDown(e) {
     updateUI();
   } else if (k === "u" && state.selectedTowerId) {
     upgradeTower(state.selectedTowerId);
+  } else if (k === "z" && state.selectedTowerId) {
+    sound.unlock();
+    specializeTower(state.selectedTowerId, "a");
+  } else if (k === "x" && state.selectedTowerId) {
+    sound.unlock();
+    specializeTower(state.selectedTowerId, "b");
   } else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) {
     e.preventDefault?.();
     sellTower(state.selectedTowerId);
@@ -145,6 +159,7 @@ export function handleGlobalKeyDown(e) {
     state.selectedBuild = null;
     state.selectedTowerId = null;
     state.upgradePreview = false;
+    state.specPreview = null;
     state.orbitalMode = false;
     updateUI();
   }
@@ -189,6 +204,7 @@ export function bindEvents() {
     state.selectedBuild = null;
     state.selectedTowerId = null;
     state.upgradePreview = false;
+    state.specPreview = null;
     state.orbitalMode = false;
     updateUI();
   });
@@ -199,6 +215,7 @@ export function bindEvents() {
       state.orbitalMode = false;
       state.selectedTowerId = null;
       state.upgradePreview = false;
+      state.specPreview = null;
       state.selectedBuild = state.selectedBuild === id ? null : id;
       updateUI();
     });
@@ -238,6 +255,12 @@ export function bindEvents() {
     if (state.orbitalMode) state.selectedBuild = null;
     updateUI();
   });
+  if (els.btnOverdrive) {
+    els.btnOverdrive.addEventListener("click", () => {
+      sound.unlock();
+      triggerOverdrive();
+    });
+  }
   els.btnSpeed.addEventListener("click", () => { sound.unlock(); state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1; updateUI(); });
   els.btnPause.addEventListener("click", () => { sound.unlock(); state.paused = !state.paused; updateUI(); });
   if (els.btnTheme) els.btnTheme.addEventListener("click", () => { sound.unlock(); toggleTheme(); });
@@ -264,6 +287,20 @@ export function bindEvents() {
   els.btnUpgrade.addEventListener("focus", () => { if (state.selectedTowerId) { state.upgradePreview = true; updateUI(); } });
   els.btnUpgrade.addEventListener("pointerleave", () => { state.upgradePreview = false; updateUI(); });
   els.btnUpgrade.addEventListener("blur", () => { state.upgradePreview = false; updateUI(); });
+  if (els.btnSpecA) {
+    els.btnSpecA.addEventListener("click", () => { sound.unlock(); specializeTower(state.selectedTowerId, "a"); });
+    els.btnSpecA.addEventListener("pointerenter", () => { if (state.selectedTowerId) { state.specPreview = "a"; updateUI(); } });
+    els.btnSpecA.addEventListener("focus", () => { if (state.selectedTowerId) { state.specPreview = "a"; updateUI(); } });
+    els.btnSpecA.addEventListener("pointerleave", () => { state.specPreview = null; updateUI(); });
+    els.btnSpecA.addEventListener("blur", () => { state.specPreview = null; updateUI(); });
+  }
+  if (els.btnSpecB) {
+    els.btnSpecB.addEventListener("click", () => { sound.unlock(); specializeTower(state.selectedTowerId, "b"); });
+    els.btnSpecB.addEventListener("pointerenter", () => { if (state.selectedTowerId) { state.specPreview = "b"; updateUI(); } });
+    els.btnSpecB.addEventListener("focus", () => { if (state.selectedTowerId) { state.specPreview = "b"; updateUI(); } });
+    els.btnSpecB.addEventListener("pointerleave", () => { state.specPreview = null; updateUI(); });
+    els.btnSpecB.addEventListener("blur", () => { state.specPreview = null; updateUI(); });
+  }
   els.btnTarget.addEventListener("click", () => { sound.unlock(); cycleTargetMode(state.selectedTowerId); });
   els.btnSell.addEventListener("click", () => { sound.unlock(); sellTower(state.selectedTowerId); });
 

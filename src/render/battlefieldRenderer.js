@@ -1,7 +1,7 @@
 import { LOGICAL_W, LOGICAL_H, COLS, ROWS, TILE, ORBITAL_RADIUS } from "../config/constants.js";
 import { TOWER_DEFS } from "../data/towers.js";
 import { state } from "../core/state.js";
-import { canPlaceTower, getTowerStats, getTowerNextLevelStats } from "../systems/towerSystem.js";
+import { canPlaceTower, getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats } from "../systems/towerSystem.js";
 import { palette } from "./palette.js";
 import { getCtx, drawRoundedRect } from "./canvasUtils.js";
 import { drawTowerSprite, drawEnemy } from "./entityRenderer.js";
@@ -158,6 +158,10 @@ export function render() {
   {
     const cx = state.coreTile[0] * TILE + TILE / 2;
     const cy = state.coreTile[1] * TILE + TILE / 2;
+    if (state.overdriveTimer > 0) {
+      ctx.fillStyle = "rgba(34, 211, 238, 0.25)";
+      ctx.beginPath(); ctx.arc(cx, cy, 34 * (1 + Math.sin(state.time * 7) * 0.1), 0, Math.PI * 2); ctx.fill();
+    }
     ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
     ctx.beginPath(); ctx.arc(cx, cy, 24 * (1 + Math.sin(state.time * 3) * 0.08), 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = palette.coreColor; ctx.strokeStyle = "#d1fae5"; ctx.lineWidth = 2;
@@ -202,7 +206,7 @@ export function render() {
     ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.radius, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  // Selected range, upgrade preview ring & tile corner brackets
+  // Selected range, upgrade/spec preview ring & tile corner brackets
   if (state.selectedTowerId) {
     const st = state.towers.find((t) => t.id === state.selectedTowerId);
     if (st) {
@@ -224,6 +228,20 @@ export function render() {
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
+      } else if (st.level === 3 && !st.spec && state.specPreview) {
+        const specStats = getTowerSpecPreviewStats(st, state.specPreview);
+        if (specStats && specStats.range !== curStats.range) {
+          ctx.save();
+          ctx.strokeStyle = state.specPreview === "a" ? "#fbbf24" : "#38bdf8";
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.9;
+          ctx.setLineDash([7, 5]);
+          ctx.beginPath();
+          ctx.arc(st.x, st.y, specStats.range, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
       }
       ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
       ctx.strokeStyle = TOWER_DEFS[st.type].color; ctx.lineWidth = 1.6;
@@ -276,9 +294,11 @@ export function render() {
   for (const b of state.beams) {
     const a = b.life / b.maxLife;
     ctx.lineCap = "round";
-    ctx.strokeStyle = `rgba(16, 185, 129, ${a * 0.7})`; ctx.lineWidth = b.width * a;
+    const outer = b.spec === "a" ? `rgba(245, 158, 11, ${a * 0.78})` : b.spec === "b" ? `rgba(6, 182, 212, ${a * 0.75})` : `rgba(16, 185, 129, ${a * 0.7})`;
+    const inner = b.spec === "a" ? `rgba(254, 243, 199, ${a})` : b.spec === "b" ? `rgba(236, 254, 255, ${a})` : `rgba(236, 253, 245, ${a})`;
+    ctx.strokeStyle = outer; ctx.lineWidth = b.width * a;
     ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
-    ctx.strokeStyle = `rgba(236, 253, 245, ${a})`; ctx.lineWidth = b.width * 0.35 * a;
+    ctx.strokeStyle = inner; ctx.lineWidth = b.width * 0.35 * a;
     ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
   }
   for (const s of state.orbitalStrikes) {

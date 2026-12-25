@@ -17,14 +17,49 @@ export function drawTowerSprite(ctxOrTower, towerOrAlpha = 1, maybeAlpha = 1) {
   ctx.fillStyle = palette.shadow;
   ctx.beginPath(); ctx.arc(0, 3, 21, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = palette.towerBase;
-  ctx.strokeStyle = tower.boosted ? "#fbbf24" : def.color;
-  ctx.lineWidth = (tower.boosted ? 2.4 : 1.6) + (tower.level - 1) * 0.65;
+  ctx.strokeStyle = tower.spec === "a" ? "#fbbf24" : tower.spec === "b" ? "#38bdf8" : (tower.boosted ? "#fbbf24" : def.color);
+  ctx.lineWidth = (tower.boosted || tower.spec ? 2.4 : 1.6) + (tower.level - 1) * 0.65;
   drawRoundedRect(ctx, -20, -20, 40, 40, 9); ctx.fill(); ctx.stroke();
 
-  for (let i = 0; i < tower.level; i++) {
-    const px = (i - (tower.level - 1) / 2) * 9;
+  if (tower.spec === "a" || tower.spec === "b") {
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.65;
+    ctx.strokeStyle = tower.spec === "a" ? "#fbbf24" : "#38bdf8";
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, -22, -22, 44, 44, 10);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  if (state.overdriveTimer > 0 && alpha === 1) {
+    ctx.save();
+    ctx.rotate(state.time * 4.5);
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.78)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  if (tower.spec === "a" || tower.spec === "b") {
+    const specColor = tower.spec === "a" ? "#fbbf24" : "#38bdf8";
     ctx.fillStyle = def.color;
-    ctx.beginPath(); ctx.arc(px, 14, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-9, 14, 2.2, 0, Math.PI * 2);
+    ctx.arc(9, 14, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = specColor;
+    ctx.beginPath();
+    ctx.moveTo(0, 10.5); ctx.lineTo(3.5, 14); ctx.lineTo(0, 17.5); ctx.lineTo(-3.5, 14);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    for (let i = 0; i < tower.level; i++) {
+      const px = (i - (tower.level - 1) / 2) * 9;
+      ctx.fillStyle = def.color;
+      ctx.beginPath(); ctx.arc(px, 14, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
   const recoilShift = -(tower.recoil || 0) * 4.5;

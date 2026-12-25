@@ -20,7 +20,9 @@ export function stepSimulation(rawDt) {
       state.shakeMaxTime = 0;
     }
   }
+  if (state.overdriveTimer > 0) state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
   if (state.waveActive && state.orbitalCd > 0) state.orbitalCd = Math.max(0, state.orbitalCd - dt);
+  if (state.waveActive && state.overdriveCd > 0) state.overdriveCd = Math.max(0, state.overdriveCd - dt);
 
   stepWeather(dt);
 
