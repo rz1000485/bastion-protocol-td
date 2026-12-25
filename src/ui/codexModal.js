@@ -16,7 +16,7 @@ import { getStoryArchiveData } from "../systems/storySystem.js";
 import { renderEnemyPortrait } from "../render/portraitRenderer.js";
 import { els } from "./dom.js";
 import { showToast } from "./toast.js";
-import { enterModalPause, exitModalPauseIfClear } from "./modalPause.js";
+import { enterModalPause, exitModalPauseIfClear, isStoryModalActive } from "./modalPause.js";
 import { updateUI } from "./hud.js";
 import { buildStageModalCards } from "./stageModal.js";
 import { replayStoryByKey } from "./storyModal.js";
@@ -217,7 +217,11 @@ export function switchCodexTab(tabId) {
 }
 
 export function openCodexModal() {
+  if (isStoryModalActive()) return;
   enterModalPause();
+  if (els.stageModal && !els.stageModal.classList.contains("hidden")) {
+    els.stageModal.classList.add("hidden");
+  }
   renderCodexModal();
   if (els.codexModal) els.codexModal.classList.remove("hidden");
   state.newlyUnlocked = new Set();

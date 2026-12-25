@@ -198,6 +198,13 @@ export function handleStageVictoryStory(mapId, _earnedStars, done) {
 export function openCurrentStageBriefing() {
   const story = STAGE_STORIES[state.mapId];
   if (!story || !story.briefing) return false;
+  enterModalPause();
+  if (els.stageModal && !els.stageModal.classList.contains("hidden")) {
+    els.stageModal.classList.add("hidden");
+  }
+  if (els.codexModal && !els.codexModal.classList.contains("hidden")) {
+    els.codexModal.classList.add("hidden");
+  }
   return playStoryScenes([story.briefing]);
 }
 

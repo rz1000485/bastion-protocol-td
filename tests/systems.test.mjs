@@ -48,7 +48,15 @@ import {
   formatStoryLineText,
   getStoryArchiveData
 } from "../src/systems/storySystem.js";
-import { palette, syncThemePalette } from "../src/render/palette.js";
+import { palette, syncThemePalette, toggleTheme } from "../src/render/palette.js";
+import { addShake } from "../src/core/effects.js";
+import { waveHpMultiplier } from "../src/systems/waveSystem.js";
+import { getTowerNextLevelStats, fireTower } from "../src/systems/towerSystem.js";
+import { stepProjectiles } from "../src/systems/combatSystem.js";
+import { prepareHiDPICanvas } from "../src/render/canvasUtils.js";
+import { renderCharacterAvatar } from "../src/render/characterAvatarRenderer.js";
+import { els } from "../src/ui/dom.js";
+import { handleGlobalKeyDown } from "../src/ui/input.js";
 
 describe("Map & Stage Generation", () => {
   beforeEach(() => {
@@ -439,5 +447,259 @@ describe("Prefix-Free Encrypted Save Code Round-Trip & Merge", () => {
     assert.equal(saveData.story.unlockedLore.lore_omega_truth, true);
     // Implied unlock from merged totalStars >= 6
     assert.equal(saveData.story.unlockedLore.lore_orbital, true);
+  });
+});
+
+describe("Bug Fixes, Balance, HiDPI & Modal Isolation", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage1");
+    registerUiHooks({ onRadio: () => {}, onToast: () => {}, onUiUpdate: () => {}, onCodexRefresh: () => {}, onEndOverlay: () => {} });
+  });
+
+  it("resets screen shake magnitude and max duration when expired so old shakes do not leak", () => {
+    addShake(0.32, 7.5);
+    assert.equal(state.shakeMag, 7.5);
+    assert.equal(state.shakeMaxTime, 0.32);
+
+    stepSimulation(0.4);
+    assert.equal(state.shakeTime, 0);
+    assert.equal(state.shakeMag, 0);
+    assert.equal(state.shakeMaxTime, 0);
+
+    addShake(0.08, 2.5);
+    assert.equal(state.shakeMag, 2.5);
+    assert.equal(state.shakeMaxTime, 0.08);
+  });
+
+  it("persists Endless and Defeat high scores and preserves them through save code round-trip", () => {
+    state.endless = true;
+    state.wave = 11;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    state.score = 4000;
+    stepSimulation(0.016);
+    assert.equal(saveData.bestScore.stage1, state.score);
+    assert.ok(saveData.bestScore.stage1 > 4000);
+
+    const waveClearedBest = saveData.bestScore.stage1;
+    state.score = waveClearedBest + 1234;
+    state.coreHp = 1;
+    const pts = state.pathsPx[0];
+    spawnEnemy("scout", 0, 11, {
+      segIndex: pts.length - 2,
+      x: pts[pts.length - 1].x - 1,
+      y: pts[pts.length - 1].y,
+      progress: 500
+    });
+    const ended = stepEnemies(0.1);
+    assert.equal(ended, true);
+    assert.equal(state.gameOver, true);
+    assert.equal(saveData.bestScore.stage1, waveClearedBest + 1234);
+
+    const expected = saveData.bestScore.stage1;
+    const code = encodeSaveCode();
+    clearSaveData();
+    const res = importSaveCode(code);
+    assert.equal(res.ok, true);
+    assert.equal(saveData.bestScore.stage1, expected);
+  });
+
+  it("scales Mortar Lv.3 burn zone, stuns Tesla Lv.3 chains, reduces Splitter child reward, and clears expired shred", () => {
+    state.gold = 5000;
+    const mortar = placeTower("mortar", 6, 5); // boosted tile on stage1
+    assert.ok(mortar && mortar.boosted);
+    assert.equal(upgradeTower(mortar.id), true);
+    assert.equal(upgradeTower(mortar.id), true);
+    const mStats = getTowerStats(mortar);
+    state.projectiles.push({
+      kind: "shell",
+      sx: mortar.x,
+      sy: mortar.y,
+      x: mortar.x,
+      y: mortar.y,
+      tx: mortar.x + 20,
+      ty: mortar.y,
+      t: 0.99,
+      dur: 0.5,
+      dmg: mStats.dmg,
+      splash: mStats.splash,
+      armorIgnore: mStats.armorIgnore,
+      burn: true,
+      towerId: mortar.id
+    });
+    stepProjectiles(0.05);
+    assert.equal(state.burnZones.length, 1);
+    assert.ok(state.burnZones[0].tickDmg > 15);
+    assert.equal(state.burnZones[0].tickDmg, Math.max(8, Math.round(mStats.dmg * 0.14)));
+
+    const tesla = placeTower("tesla", 0, 0);
+    assert.ok(tesla);
+    assert.equal(upgradeTower(tesla.id), true);
+    assert.equal(upgradeTower(tesla.id), true);
+    const tStats = getTowerStats(tesla);
+    const e1 = spawnEnemy("walker", 0, 1, { segIndex: 0, x: tesla.x + 40, y: tesla.y, progress: 10 });
+    const e2 = spawnEnemy("walker", 0, 1, { segIndex: 0, x: tesla.x + 85, y: tesla.y, progress: 5 });
+    e1.hp = 500;
+    e2.hp = 500;
+    fireTower(tesla, e1, tStats);
+    assert.ok(e1.stunTimer > 0);
+    assert.ok(e2.stunTimer > 0);
+
+    const splitter = spawnEnemy("splitter", 0, 3);
+    damageEnemy(splitter, 99999, 1.0, null);
+    const children = state.enemies.filter((e) => !e.dead && e.type === "scout");
+    assert.equal(children.length, 2);
+    assert.equal(children[0].reward, 5);
+    assert.equal(children[1].reward, 5);
+
+    const shredTarget = spawnEnemy("bastion", 0, 1);
+    shredTarget.shredAmount = 3;
+    shredTarget.shredTimer = 0.05;
+    stepEnemies(0.1);
+    assert.equal(shredTarget.shredTimer <= 0, true);
+    assert.equal(shredTarget.shredAmount, 0);
+  });
+
+  it("ensures mid-boss wave EHP exceeds preceding normal wave on stages 2 through 8", () => {
+    for (const s of STAGES) {
+      if (s.index < 1) continue;
+      state.stageIndex = s.index;
+      state.totalWaves = s.waves;
+      const waves = getStageWaves(s.index, s.waves);
+      const midWave = Math.ceil(s.waves / 2);
+      const calcEhp = (waveNum) => {
+        const mult = waveHpMultiplier(waveNum);
+        return waves[waveNum - 1].reduce((sum, g) => {
+          const def = ENEMY_DEFS[g.type];
+          return sum + g.count * (def.hp + (def.shield || 0)) * mult;
+        }, 0);
+      };
+      const midEhp = calcEhp(midWave);
+      const prevEhp = calcEhp(midWave - 1);
+      assert.ok(midEhp > prevEhp, `${s.id} midWave (${midWave}) EHP ${midEhp.toFixed(0)} should exceed prev (${midWave - 1}) EHP ${prevEhp.toFixed(0)}`);
+    }
+  });
+
+  it("computes exact boosted and weather-adjusted next-level tower stats and returns null at Lv.3", () => {
+    resetGame("stage5");
+    state.gold = 2000;
+    const cryo = placeTower("cryo", 5, 5); // boosted tile on stage5
+    assert.ok(cryo && cryo.boosted);
+    state.weatherActive = true;
+
+    const lv2Preview = getTowerNextLevelStats(cryo);
+    const lv2Base = TOWER_DEFS.cryo.levels[1];
+    assert.ok(lv2Preview);
+    assert.equal(lv2Preview.dmg, Math.round(Math.round(lv2Base.dmg * 1.25) * 1.30));
+    assert.equal(lv2Preview.range, Math.round(Math.round(lv2Base.range * 1.15) * 1.25));
+    assert.equal(lv2Preview.rate, +(lv2Base.rate * 0.82).toFixed(3));
+
+    assert.equal(upgradeTower(cryo.id), true);
+    const lv3Preview = getTowerNextLevelStats(cryo);
+    const lv3Base = TOWER_DEFS.cryo.levels[2];
+    assert.ok(lv3Preview);
+    assert.equal(lv3Preview.dmg, Math.round(Math.round(lv3Base.dmg * 1.25) * 1.30));
+    assert.equal(lv3Preview.range, Math.round(Math.round(lv3Base.range * 1.15) * 1.25));
+    assert.equal(lv3Preview.rate, +(lv3Base.rate * 0.82).toFixed(3));
+
+    assert.equal(upgradeTower(cryo.id), true);
+    assert.equal(getTowerNextLevelStats(cryo), null);
+  });
+
+  it("prevents compounding HiDPI canvas dimensions and toggles theme cleanly in Node.js", () => {
+    const prevWindow = globalThis.window;
+    globalThis.window = { devicePixelRatio: 2 };
+    try {
+      const grad = { addColorStop() {} };
+      const noop = () => {};
+      const ctx = {
+        setTransform: noop, clearRect: noop, save: noop, restore: noop, scale: noop,
+        fillRect: noop, strokeRect: noop, beginPath: noop, moveTo: noop, lineTo: noop,
+        closePath: noop, arc: noop, fill: noop, stroke: noop,
+        createLinearGradient: () => grad, createRadialGradient: () => grad
+      };
+      const mockCanvas = { width: 64, height: 64, dataset: {}, getContext: () => ctx };
+      prepareHiDPICanvas(mockCanvas, 64, 64);
+      assert.equal(mockCanvas.width, 128);
+      assert.equal(mockCanvas.height, 128);
+      prepareHiDPICanvas(mockCanvas, 64, 64);
+      assert.equal(mockCanvas.width, 128);
+      assert.equal(mockCanvas.height, 128);
+
+      const avatarCanvas = { width: 64, height: 64, dataset: {}, getContext: () => ctx };
+      renderCharacterAvatar(avatarCanvas, "lin");
+      renderCharacterAvatar(avatarCanvas, "aura");
+      renderCharacterAvatar(avatarCanvas, "hive");
+      assert.equal(avatarCanvas.width, 128);
+      assert.equal(avatarCanvas.height, 128);
+    } finally {
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+
+    const before = palette.isLight;
+    toggleTheme();
+    assert.equal(palette.isLight, !before);
+    toggleTheme();
+    assert.equal(palette.isLight, before);
+  });
+
+  it("isolates battlefield hotkeys while codex modal, stage modal, or end overlay is open", () => {
+    const makeMockModal = (hidden) => {
+      const set = new Set(hidden ? ["hidden"] : []);
+      return {
+        classList: {
+          contains: (cls) => set.has(cls),
+          add: (cls) => set.add(cls),
+          remove: (cls) => set.delete(cls)
+        }
+      };
+    };
+    const prevCodex = els.codexModal;
+    const prevStage = els.stageModal;
+    const prevStory = els.storyModal;
+    const prevEnd = els.endOverlay;
+    try {
+      els.codexModal = makeMockModal(false);
+      els.stageModal = makeMockModal(true);
+      els.storyModal = makeMockModal(true);
+      els.endOverlay = makeMockModal(true);
+
+      state.gold = 500;
+      const tower = placeTower("vulcan", 0, 0);
+      assert.ok(tower);
+      state.selectedTowerId = tower.id;
+      state.paused = false;
+
+      handleGlobalKeyDown({ key: "Backspace", preventDefault() {} });
+      handleGlobalKeyDown({ key: " ", preventDefault() {} });
+      assert.equal(state.towers.length, 1);
+      assert.equal(state.paused, false);
+
+      handleGlobalKeyDown({ key: "Escape", preventDefault() {} });
+      assert.equal(els.codexModal.classList.contains("hidden"), true);
+
+      // End overlay blocks battlefield hotkeys too
+      els.endOverlay = makeMockModal(false);
+      handleGlobalKeyDown({ key: "s", preventDefault() {} });
+      handleGlobalKeyDown({ key: " ", preventDefault() {} });
+      assert.equal(state.towers.length, 1);
+      assert.equal(state.paused, false);
+
+      // Stage modal blocks hotkeys and closes on Escape
+      els.endOverlay = makeMockModal(true);
+      els.stageModal = makeMockModal(false);
+      handleGlobalKeyDown({ key: "s", preventDefault() {} });
+      assert.equal(state.towers.length, 1);
+      handleGlobalKeyDown({ key: "Escape", preventDefault() {} });
+      assert.equal(els.stageModal.classList.contains("hidden"), true);
+    } finally {
+      els.codexModal = prevCodex;
+      els.stageModal = prevStage;
+      els.storyModal = prevStory;
+      els.endOverlay = prevEnd;
+    }
   });
 });

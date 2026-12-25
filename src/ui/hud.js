@@ -4,23 +4,31 @@ import { TOWER_DEFS } from "../data/towers.js";
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
-import { getTotalStars, getUnlockedCount } from "../storage/saveManager.js";
+import { saveData, getTotalStars, getUnlockedCount } from "../storage/saveManager.js";
 import { describeWave } from "../systems/waveSystem.js";
-import { getTowerStats } from "../systems/towerSystem.js";
+import { getTowerStats, getTowerNextLevelStats } from "../systems/towerSystem.js";
+import { palette } from "../render/palette.js";
 import { els, towerButtons } from "./dom.js";
 
 export function showEndOverlay(isVictory, earnedStars = 0) {
   if (!els.endOverlay) return;
   const stage = MAPS[state.mapId] || STAGES[0];
   const hasNext = isVictory && state.stageIndex < STAGES.length - 1;
-  els.endTitle.textContent = isVictory ? `第 ${stage.code} 关胜利！` : "核心失守";
+  const best = saveData.bestScore[state.mapId] || 0;
+  const isNewBest = state.score > 0 && state.score >= best;
+  if (state.endless && !isVictory) {
+    els.endTitle.textContent = "无尽防线陷落";
+    els.endSubtitle.textContent = `已在「${stage.name}」无尽模式坚守至第 ${state.wave} 波${isNewBest ? "（新最高分纪录！）" : `（最高纪录 ${best} 分）`}。`;
+  } else {
+    els.endTitle.textContent = isVictory ? `第 ${stage.code} 关胜利！` : "核心失守";
+    els.endSubtitle.textContent = isVictory
+      ? `已守住「${stage.name}」全部 ${state.totalWaves} 波进攻，星级已自动存档${isNewBest ? " · 最高分纪录！" : "。"}`
+      : "敌人突破了最后一道防线，试试利用增幅台、晶簇或破盾电弧再战。";
+  }
   if (els.endStars) {
     els.endStars.classList.toggle("hidden", !isVictory);
     els.endStars.textContent = `${"★".repeat(earnedStars)}${"☆".repeat(3 - earnedStars)}`;
   }
-  els.endSubtitle.textContent = isVictory
-    ? `已守住「${stage.name}」全部 ${state.totalWaves} 波进攻，星级已自动存档。`
-    : "敌人突破了最后一道防线，试试利用增幅台、晶簇或破盾电弧再战。";
   els.endWave.textContent = `${state.wave}`;
   els.endKills.textContent = `${state.kills}`;
   els.endScore.textContent = `${state.score}`;
@@ -84,6 +92,7 @@ export function updateUI() {
 
   els.btnSpeed.textContent = `${state.speed}x`;
   els.btnPause.textContent = state.paused ? "继续" : "暂停";
+  if (els.btnTheme) els.btnTheme.textContent = palette.isLight ? "主题: 浅色" : "主题: 深色";
   els.btnSound.textContent = sound.muted ? "音效: 关" : "音效: 开";
 
   for (const [id, btn] of Object.entries(towerButtons)) {
@@ -101,6 +110,7 @@ export function updateUI() {
   if (sel) {
     const def = TOWER_DEFS[sel.type];
     const st = getTowerStats(sel);
+    const nextSt = getTowerNextLevelStats(sel);
     const rawLvl = def.levels[sel.level - 1];
     els.inspEmpty.classList.add("hidden");
     els.inspPanel.classList.remove("hidden");
@@ -109,9 +119,15 @@ export function updateUI() {
     els.inspLevel.textContent = `Lv.${sel.level}`;
     if (els.inspBoost) els.inspBoost.classList.toggle("hidden", !sel.boosted);
     els.inspKills.textContent = `击杀 ${sel.kills}`;
-    els.inspDmg.textContent = `${st.dmg}`;
-    els.inspRange.textContent = `${st.range}`;
-    els.inspRate.textContent = `${st.rate.toFixed(2)}s`;
+    if (nextSt) {
+      els.inspDmg.innerHTML = nextSt.dmg !== st.dmg ? `${st.dmg}<span class="stat-up">→${nextSt.dmg}</span>` : `${st.dmg}`;
+      els.inspRange.innerHTML = nextSt.range !== st.range ? `${st.range}<span class="stat-up">→${nextSt.range}</span>` : `${st.range}`;
+      els.inspRate.innerHTML = nextSt.rate !== st.rate ? `${st.rate.toFixed(2)}<span class="stat-up">→${nextSt.rate.toFixed(2)}s</span>` : `${st.rate.toFixed(2)}s`;
+    } else {
+      els.inspDmg.textContent = `${st.dmg}`;
+      els.inspRange.textContent = `${st.range}`;
+      els.inspRate.textContent = `${st.rate.toFixed(2)}s`;
+    }
     els.inspPerk.textContent = def.perk;
     els.btnTarget.textContent = `目标: ${TARGET_LABELS[sel.targetMode]}`;
     els.btnSell.textContent = `出售 ${Math.round(sel.invested * SELL_RATIO)}g`;

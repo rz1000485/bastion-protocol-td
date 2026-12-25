@@ -25,6 +25,21 @@ export function resizeCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+export function prepareHiDPICanvas(targetCanvas, logicalW, logicalH) {
+  if (!targetCanvas || typeof targetCanvas.getContext !== "function") return null;
+  const dpr = Math.min((typeof window !== "undefined" ? window.devicePixelRatio : 1) || 1, 2);
+  const targetW = Math.round(logicalW * dpr);
+  const targetH = Math.round(logicalH * dpr);
+  if (targetCanvas.width !== targetW) targetCanvas.width = targetW;
+  if (targetCanvas.height !== targetH) targetCanvas.height = targetH;
+  const c = targetCanvas.getContext("2d");
+  if (!c) return null;
+  if (typeof c.setTransform === "function") {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  return c;
+}
+
 export function drawRoundedRect(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y);

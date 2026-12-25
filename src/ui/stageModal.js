@@ -8,7 +8,7 @@ import { resetGame } from "../systems/mapSystem.js";
 import { renderMiniMap } from "../render/miniMapRenderer.js";
 import { els } from "./dom.js";
 import { showToast } from "./toast.js";
-import { enterModalPause, exitModalPauseIfClear } from "./modalPause.js";
+import { enterModalPause, exitModalPauseIfClear, isStoryModalActive } from "./modalPause.js";
 import { updateUI } from "./hud.js";
 
 export function buildStageModalCards() {
@@ -18,6 +18,7 @@ export function buildStageModalCards() {
   if (els.modalTotalStars) els.modalTotalStars.textContent = `★ ${total}/${STAGES.length * 3}`;
   for (const s of STAGES) {
     const earned = saveData.stars[s.id] || 0;
+    const best = saveData.bestScore[s.id] || 0;
     const story = STAGE_STORIES[s.id];
     const btn = document.createElement("button");
     btn.type = "button";
@@ -39,7 +40,7 @@ export function buildStageModalCards() {
 
     const row = document.createElement("div");
     row.className = "stage-card-row";
-    row.innerHTML = `<span>${s.waves}波</span><span>难度 ${"★".repeat(s.difficulty)}</span>`;
+    row.innerHTML = `<span>${s.waves}波 · 难度 ${"★".repeat(s.difficulty)}</span><span>${best > 0 ? `最高 ${best}` : "未留纪录"}</span>`;
 
     const tag = document.createElement("div");
     tag.className = "stage-tag";
@@ -61,7 +62,11 @@ export function buildStageModalCards() {
 }
 
 export function openStageModal() {
+  if (isStoryModalActive()) return;
   enterModalPause();
+  if (els.codexModal && !els.codexModal.classList.contains("hidden")) {
+    els.codexModal.classList.add("hidden");
+  }
   buildStageModalCards();
   if (els.stageModal) els.stageModal.classList.remove("hidden");
   updateUI();

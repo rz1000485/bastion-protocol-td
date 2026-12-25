@@ -1,8 +1,28 @@
+const MUTE_KEY = "bastion_td_muted";
+
 export class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    try {
+      if (typeof localStorage !== "undefined") {
+        this.muted = localStorage.getItem(MUTE_KEY) === "1";
+      }
+    } catch (_) { /* ignore storage restrictions */ }
     this.lastPlayed = {};
+  }
+  setMuted(flag) {
+    this.muted = !!flag;
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(MUTE_KEY, this.muted ? "1" : "0");
+      }
+    } catch (_) { /* ignore storage restrictions */ }
+    if (!this.muted) this.unlock();
+    return this.muted;
+  }
+  toggleMute() {
+    return this.setMuted(!this.muted);
   }
   unlock() {
     if (typeof window === "undefined") return;

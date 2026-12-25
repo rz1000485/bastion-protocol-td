@@ -58,7 +58,9 @@ export const state = {
   hoverPos: null,
   time: 0,
   shakeTime: 0,
+  shakeMaxTime: 0,
   shakeMag: 0,
+  upgradePreview: false,
   nextId: 1
 };
 
@@ -90,7 +92,9 @@ export function resetRuntimeStateFields(startGold) {
   state.particles = [];
   state.floatTexts = [];
   state.shakeTime = 0;
+  state.shakeMaxTime = 0;
   state.shakeMag = 0;
+  state.upgradePreview = false;
   state.runFlags = {
     weatherRadioShown: false,
     crystalRadioShown: false,

@@ -10,11 +10,28 @@ export function enterModalPause() {
   }
 }
 
+export function isStageModalOpen() {
+  return !!(els.stageModal && !els.stageModal.classList.contains("hidden"));
+}
+
+export function isCodexModalOpen() {
+  return !!(els.codexModal && !els.codexModal.classList.contains("hidden"));
+}
+
+export function isStoryModalActive() {
+  return !!(els.storyModal && !els.storyModal.classList.contains("hidden"));
+}
+
+export function isEndOverlayOpen() {
+  return !!(els.endOverlay && !els.endOverlay.classList.contains("hidden"));
+}
+
+export function isAnyModalOpen() {
+  return isStageModalOpen() || isCodexModalOpen() || isStoryModalActive();
+}
+
 export function exitModalPauseIfClear() {
-  const stageOpen = els.stageModal && !els.stageModal.classList.contains("hidden");
-  const codexOpen = els.codexModal && !els.codexModal.classList.contains("hidden");
-  const storyOpen = els.storyModal && !els.storyModal.classList.contains("hidden");
-  if (!stageOpen && !codexOpen && !storyOpen && modalPauseBackup !== null) {
+  if (!isAnyModalOpen() && modalPauseBackup !== null) {
     state.paused = modalPauseBackup;
     modalPauseBackup = null;
   }

@@ -14,6 +14,7 @@ import { sound } from "./audio/SoundEngine.js";
 import {
   saveData,
   loadSave,
+  recordBestScore,
   getTotalStars,
   getUnlockedCount,
   getUnlockedStoryCount,
@@ -28,6 +29,7 @@ import {
   canPlaceTower,
   placeTower,
   getTowerStats,
+  getTowerNextLevelStats,
   upgradeTower,
   cycleTargetMode,
   sellTower
@@ -35,7 +37,7 @@ import {
 import { triggerOrbitalStrike } from "./systems/combatSystem.js";
 import { stepSimulation } from "./systems/simulation.js";
 import { evaluateLoreUnlocks } from "./systems/storySystem.js";
-import { syncThemePalette } from "./render/palette.js";
+import { initTheme, syncThemePalette, toggleTheme } from "./render/palette.js";
 import { initCanvas, resizeCanvas } from "./render/canvasUtils.js";
 import { render } from "./render/battlefieldRenderer.js";
 import { renderMiniMap } from "./render/miniMapRenderer.js";
@@ -55,7 +57,7 @@ import {
   handleStageEnterStory,
   handleStageVictoryStory
 } from "./ui/storyModal.js";
-import { bindEvents } from "./ui/input.js";
+import { bindEvents, handleGlobalKeyDown } from "./ui/input.js";
 
 initDomRefs();
 initCanvas(typeof document !== "undefined" ? document.getElementById("game-canvas") : null);
@@ -109,20 +111,21 @@ if (typeof window !== "undefined") {
     state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, saveData,
     CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
     buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
-    canPlaceTower, placeTower, getTowerStats, upgradeTower, cycleTargetMode, sellTower,
+    canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, upgradeTower, cycleTargetMode, sellTower,
     spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike,
     stepSimulation, render, renderMiniMap, renderEnemyPortrait,
-    renderCharacterAvatar, renderStoryBannerArt, syncThemePalette,
+    renderCharacterAvatar, renderStoryBannerArt, syncThemePalette, toggleTheme,
     openStageModal, closeStageModal, openCodexModal, closeCodexModal,
     switchCodexTab, renderCodexModal, getUnlockedCount,
     getUnlockedStoryCount, getTotalStoryCount, evaluateLoreUnlocks,
-    openCurrentStageBriefing, replayStoryByKey, enqueueRadio,
-    encodeSaveCode, importSaveCode, getTotalStars, buildStageModalCards, sound
+    openCurrentStageBriefing, replayStoryByKey, enqueueRadio, handleGlobalKeyDown,
+    encodeSaveCode, importSaveCode, recordBestScore, getTotalStars, buildStageModalCards, sound
   };
 }
 
 loadSave();
 evaluateLoreUnlocks({ silent: true });
+initTheme();
 resizeCanvas();
 loadMap("stage1");
 bindEvents();

@@ -58,6 +58,7 @@ export function initDomRefs() {
     btnOrbital: "btn-orbital",
     btnSpeed: "btn-speed",
     btnPause: "btn-pause",
+    btnTheme: "btn-theme",
     btnSound: "btn-sound",
     btnReset: "btn-reset",
     buildHint: "build-hint",

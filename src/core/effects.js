@@ -1,7 +1,12 @@
 import { state } from "./state.js";
 
 export function addShake(dur, mag) {
+  if (state.shakeTime <= 0) {
+    state.shakeMag = 0;
+    state.shakeMaxTime = 0;
+  }
   state.shakeTime = Math.max(state.shakeTime, dur);
+  state.shakeMaxTime = Math.max(state.shakeMaxTime, state.shakeTime);
   state.shakeMag = Math.max(state.shakeMag, mag);
 }
 

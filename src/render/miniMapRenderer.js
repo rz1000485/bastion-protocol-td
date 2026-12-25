@@ -1,10 +1,11 @@
 import { LOGICAL_W, LOGICAL_H, TILE } from "../config/constants.js";
 import { BIOME_PALETTES } from "../data/biomes.js";
 import { palette } from "./palette.js";
+import { prepareHiDPICanvas } from "./canvasUtils.js";
 
 export function renderMiniMap(mCanvas, stageDef) {
-  if (!mCanvas || !mCanvas.getContext) return;
-  const mctx = mCanvas.getContext("2d");
+  const mctx = prepareHiDPICanvas(mCanvas, 160, 100);
+  if (!mctx) return;
   const W = 160;
   const H = 100;
   const sx = W / LOGICAL_W;

@@ -19,7 +19,7 @@ export const TOWER_DEFS = {
   },
   mortar: {
     id: "mortar", name: "重装迫击炮", cost: 140, color: "#ea580c", darkColor: "#9a3412",
-    perk: "无视 50% 护甲 · Lv.3 留下灼烧余烬",
+    perk: "无视 50% 护甲 · Lv.3 留下高热灼烧余烬 (持续 2.5s)",
     levels: [
       { dmg: 46, rate: 1.55, range: 230, splash: 65, armorIgnore: 0.5, upgCost: 110 },
       { dmg: 78, rate: 1.40, range: 255, splash: 78, armorIgnore: 0.5, upgCost: 165 },

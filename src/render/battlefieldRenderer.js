@@ -1,7 +1,7 @@
 import { LOGICAL_W, LOGICAL_H, COLS, ROWS, TILE, ORBITAL_RADIUS } from "../config/constants.js";
 import { TOWER_DEFS } from "../data/towers.js";
 import { state } from "../core/state.js";
-import { canPlaceTower, getTowerStats } from "../systems/towerSystem.js";
+import { canPlaceTower, getTowerStats, getTowerNextLevelStats } from "../systems/towerSystem.js";
 import { palette } from "./palette.js";
 import { getCtx, drawRoundedRect } from "./canvasUtils.js";
 import { drawTowerSprite, drawEnemy } from "./entityRenderer.js";
@@ -10,7 +10,11 @@ export function render() {
   const ctx = getCtx();
   if (!ctx) return;
   ctx.save();
-  if (state.shakeTime > 0) ctx.translate((Math.random() * 2 - 1) * state.shakeMag, (Math.random() * 2 - 1) * state.shakeMag);
+  if (state.shakeTime > 0) {
+    const damp = state.shakeMaxTime > 0 ? Math.min(1, state.shakeTime / state.shakeMaxTime) : 1;
+    const curMag = state.shakeMag * (0.35 + 0.65 * damp);
+    ctx.translate((Math.random() * 2 - 1) * curMag, (Math.random() * 2 - 1) * curMag);
+  }
 
   // Terrain tiles
   for (let y = 0; y < ROWS; y++) {
@@ -198,15 +202,48 @@ export function render() {
     ctx.beginPath(); ctx.arc(pl.x, pl.y, pl.radius, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
   }
-  // Selected range
+  // Selected range, upgrade preview ring & tile corner brackets
   if (state.selectedTowerId) {
     const st = state.towers.find((t) => t.id === state.selectedTowerId);
     if (st) {
+      const curStats = getTowerStats(st);
+      const nextStats = st.level < 3 ? getTowerNextLevelStats(st) : null;
+      if (nextStats && nextStats.range > curStats.range) {
+        ctx.save();
+        const ringColor = palette.isLight ? "#10b981" : "#34d399";
+        ctx.strokeStyle = ringColor;
+        ctx.lineWidth = state.upgradePreview ? 2 : 1.4;
+        ctx.globalAlpha = state.upgradePreview ? 0.92 : 0.42;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, nextStats.range, 0, Math.PI * 2);
+        if (state.upgradePreview) {
+          ctx.fillStyle = "rgba(16, 185, 129, 0.08)";
+          ctx.fill();
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
       ctx.fillStyle = "rgba(148, 163, 184, 0.14)";
       ctx.strokeStyle = TOWER_DEFS[st.type].color; ctx.lineWidth = 1.6;
       ctx.setLineDash([6, 5]);
-      ctx.beginPath(); ctx.arc(st.x, st.y, getTowerStats(st).range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(st.x, st.y, curStats.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.setLineDash([]);
+
+      const bx = st.gx * TILE + 4;
+      const by = st.gy * TILE + 4;
+      const bw = TILE - 8;
+      const bh = TILE - 8;
+      const tick = 9;
+      ctx.strokeStyle = TOWER_DEFS[st.type].color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by + tick); ctx.lineTo(bx, by); ctx.lineTo(bx + tick, by);
+      ctx.moveTo(bx + bw - tick, by); ctx.lineTo(bx + bw, by); ctx.lineTo(bx + bw, by + tick);
+      ctx.moveTo(bx, by + bh - tick); ctx.lineTo(bx, by + bh); ctx.lineTo(bx + tick, by + bh);
+      ctx.moveTo(bx + bw - tick, by + bh); ctx.lineTo(bx + bw, by + bh); ctx.lineTo(bx + bw, by + bh - tick);
+      ctx.stroke();
     }
   }
 
@@ -323,6 +360,21 @@ export function render() {
     ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.setLineDash([]);
     drawTowerSprite(ctx, { type: state.selectedBuild, x: cx, y: cy, level: 1, boosted, angle: 0, recoil: 0 }, valid ? 0.85 : 0.45);
+  } else if (!state.selectedBuild && !state.orbitalMode && state.hoverTile) {
+    const [gx, gy] = state.hoverTile;
+    const ht = state.towers.find((t) => t.gx === gx && t.gy === gy);
+    if (ht && ht.id !== state.selectedTowerId) {
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.strokeStyle = TOWER_DEFS[ht.type].color;
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.arc(ht.x, ht.y, getTowerStats(ht).range, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
   }
 
   ctx.restore();

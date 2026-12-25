@@ -5,7 +5,7 @@ export const ENEMY_DEFS = {
   sprinter: { id: "sprinter", name: "迅捷猎手",   role: "极速突袭单位", hp: 85,   shield: 0,   speed: 135, armor: 0,  reward: 16,  coreDmg: 1, radius: 11, color: "#fb923c", trait: "全军最快移速（135），容易撕开火力薄弱拐角。", counter: "在转角部署霜脉发生器减速，再配合机炮与连锁电弧截杀。" },
   mender:   { id: "mender",   name: "纳米母体",   role: "战地维修支援", hp: 175,  shield: 0,   speed: 62,  armor: 4,  reward: 26,  coreDmg: 2, radius: 15, color: "#22c55e", trait: "每 2.2s 释放 90px 绿色脉冲，为周围友军回复 12% 最大生命。", counter: "优先将高伤炮塔瞄准切换为「最强」或用电磁炮穿透击杀母体。" },
   shielder: { id: "shielder", name: "护盾先锋",   role: "能量护盾卫队", hp: 165,  shield: 110, speed: 64,  armor: 5,  reward: 24,  coreDmg: 2, radius: 14, color: "#0284c7", trait: "附带 110 基础能量护盾（随波次成长），脱战 3s 后以 22/s 速度回盾。", counter: "电弧磁暴塔、苍穹电磁炮与轨道轰炸对护盾造成 2.2× 破盾伤害！" },
-  splitter: { id: "splitter", name: "裂殖母虫",   role: "分裂增殖异虫", hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04", trait: "死亡时原地分裂为 2 只斥候无人机（移速 98 / 114，沿当前路径继续推进）。", counter: "在迫击炮（尤其是 Lv.3 灼烧余烬）与霜脉覆盖区集中歼灭。" },
+  splitter: { id: "splitter", name: "裂殖母虫",   role: "分裂增殖异虫", hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04", trait: "死亡时原地分裂为 2 只次级斥候（赏金 5g，移速 98 / 114，沿当前路径继续推进）。", counter: "在迫击炮（尤其是 Lv.3 灼烧余烬）与霜脉覆盖区集中歼灭。" },
   titan:    { id: "titan",    name: "泰坦领主",   role: "巨型攻城首领", hp: 1350, shield: 0,   speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b", trait: "14 点重甲、减速上限 25%、眩晕上限 0.3s，突破防线直接扣除 5 点核心！", counter: "增幅台电磁炮 + Lv.3 霜脉脆化(+15%) + Lv.3 机炮削甲 + 轨道轰炸集火。" }
 };
 

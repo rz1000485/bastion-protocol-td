@@ -34,10 +34,12 @@ export function getStageWaves(stageIndex, totalWaves) {
       list.push({ type: "mender", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
       list.push({ type: "sprinter", count: 10 + stageIndex, gap: 0.34 });
     } else if (hasMidBoss && w === midWave) {
-      list.push({ type: "titan", count: stageIndex >= 7 ? 2 : 1, gap: 1.8 });
-      list.push({ type: hasShielder ? "shielder" : "bastion", count: 3 + Math.floor(stageIndex / 2), gap: 1.1 });
-      list.push({ type: "mender", count: 2 + Math.floor(stageIndex / 3), gap: 1.2 });
-      list.push({ type: "walker", count: 5 + Math.floor(stageIndex / 2), gap: 0.72 });
+      list.push({ type: "titan", count: stageIndex >= 6 ? 2 : 1, gap: 1.8 });
+      list.push({ type: "bastion", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
+      if (hasShielder) list.push({ type: "shielder", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
+      if (hasSplitter) list.push({ type: "splitter", count: 2 + Math.floor(stageIndex * 0.5), gap: 1.0 });
+      list.push({ type: "mender", count: 2 + Math.floor(stageIndex * 0.5), gap: 1.1 });
+      list.push({ type: "sprinter", count: 6 + stageIndex, gap: 0.45 });
     } else {
       const p = w / totalWaves;
       if (p > 0.35) list.push({ type: "bastion", count: Math.round((2 + p * 7) * diff * 0.75), gap: Math.max(0.58, 1.25 - p * 0.45) });

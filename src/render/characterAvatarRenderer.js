@@ -1,5 +1,6 @@
 import { LOGICAL_W, LOGICAL_H, TILE } from "../config/constants.js";
 import { BIOME_PALETTES } from "../data/biomes.js";
+import { prepareHiDPICanvas } from "./canvasUtils.js";
 
 function drawScanlines(ctx, w, h, color = "rgba(255,255,255,0.04)", step = 4) {
   ctx.fillStyle = color;
@@ -10,9 +11,14 @@ function drawScanlines(ctx, w, h, color = "rgba(255,255,255,0.04)", step = 4) {
 
 export function renderCharacterAvatar(canvas, speakerId) {
   if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width || 64;
-  const H = canvas.height || 64;
+  const logicalSize = Number(canvas.dataset && canvas.dataset.logicalSize) || canvas.width || 64;
+  if (canvas.dataset && !canvas.dataset.logicalSize) {
+    canvas.dataset.logicalSize = String(logicalSize);
+  }
+  const ctx = prepareHiDPICanvas(canvas, logicalSize, logicalSize);
+  if (!ctx) return;
+  const W = logicalSize;
+  const H = logicalSize;
   const s = Math.min(W, H) / 64;
 
   ctx.clearRect(0, 0, W, H);
@@ -199,9 +205,14 @@ export function renderCharacterAvatar(canvas, speakerId) {
 
 export function renderStoryBannerArt(canvas, artType, stageDef = null) {
   if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext("2d");
-  const W = canvas.width || 560;
-  const H = canvas.height || 116;
+  const W = Number(canvas.dataset && canvas.dataset.logicalW) || canvas.width || 560;
+  const H = Number(canvas.dataset && canvas.dataset.logicalH) || canvas.height || 116;
+  if (canvas.dataset) {
+    if (!canvas.dataset.logicalW) canvas.dataset.logicalW = String(W);
+    if (!canvas.dataset.logicalH) canvas.dataset.logicalH = String(H);
+  }
+  const ctx = prepareHiDPICanvas(canvas, W, H);
+  if (!ctx) return;
 
   ctx.clearRect(0, 0, W, H);
   ctx.save();

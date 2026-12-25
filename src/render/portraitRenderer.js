@@ -1,9 +1,10 @@
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { palette } from "./palette.js";
+import { prepareHiDPICanvas } from "./canvasUtils.js";
 
 export function renderEnemyPortrait(pCanvas, typeId, unlocked) {
-  if (!pCanvas || !pCanvas.getContext) return;
-  const pctx = pCanvas.getContext("2d");
+  const pctx = prepareHiDPICanvas(pCanvas, 64, 64);
+  if (!pctx) return;
   const def = ENEMY_DEFS[typeId];
   if (!def) return;
   const W = 64;

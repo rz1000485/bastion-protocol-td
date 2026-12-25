@@ -82,6 +82,18 @@ export function clearSaveData() {
   persistSave();
 }
 
+export function recordBestScore(mapId, score) {
+  if (!mapId) return false;
+  const clean = Math.max(0, Math.floor(Number(score) || 0));
+  const prev = saveData.bestScore[mapId] || 0;
+  if (clean > prev) {
+    saveData.bestScore[mapId] = clean;
+    persistSave();
+    return true;
+  }
+  return false;
+}
+
 export function getTotalStars() {
   return STAGES.reduce((sum, s) => sum + (saveData.stars[s.id] || 0), 0);
 }

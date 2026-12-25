@@ -62,7 +62,7 @@ export function stepBurnZones(dt) {
       const srcTower = state.towers.find((t) => t.id === bz.towerId) || null;
       for (const e of state.enemies) {
         if (e.dead || distSq(bz.x, bz.y, e.x, e.y) > rSq) continue;
-        damageEnemy(e, 4.5, 0.5, srcTower);
+        damageEnemy(e, bz.tickDmg || 18, bz.armorIgnore ?? 0.65, srcTower);
       }
     }
     if (bz.life <= 0) state.burnZones.splice(i, 1);
@@ -118,7 +118,16 @@ export function stepProjectiles(dt) {
           }
         }
         if (p.burn) {
-          state.burnZones.push({ x: p.tx, y: p.ty, radius: p.splash * 0.65, life: 2.5, tick: 0.25, towerId: p.towerId });
+          state.burnZones.push({
+            x: p.tx,
+            y: p.ty,
+            radius: p.splash * 0.65,
+            life: 2.5,
+            tick: 0.25,
+            tickDmg: Math.max(8, Math.round(p.dmg * 0.14)),
+            armorIgnore: 0.65,
+            towerId: p.towerId
+          });
         }
         state.projectiles.splice(i, 1);
       } else {

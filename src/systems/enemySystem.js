@@ -4,7 +4,7 @@ import { state } from "../core/state.js";
 import { addShake, addFloatText, addParticles } from "../core/effects.js";
 import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
-import { saveData, persistSave } from "../storage/saveManager.js";
+import { saveData, persistSave, recordBestScore } from "../storage/saveManager.js";
 import { waveHpMultiplier } from "./waveSystem.js";
 import { triggerFirstEnemyRadio, triggerCoreLowRadio } from "./storySystem.js";
 
@@ -32,7 +32,7 @@ export function spawnEnemy(typeId, pathIndex = 0, waveOverride = null, posOverri
     shieldRegenDelay: 0,
     speed: posOverride && posOverride.speed ? posOverride.speed : def.speed,
     armor: def.armor,
-    reward: def.reward,
+    reward: posOverride && posOverride.reward !== undefined ? posOverride.reward : def.reward,
     coreDmg: def.coreDmg,
     radius: def.radius,
     color: def.color,
@@ -92,8 +92,8 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
     addParticles(enemy.x, enemy.y, enemy.color, enemy.type === "titan" ? 26 : 9, enemy.type === "titan" ? 160 : 95, enemy.type === "titan" ? 4.5 : 3);
     addFloatText(enemy.x, enemy.y - enemy.radius, `+${enemy.reward}g`, "#facc15");
     if (enemy.type === "splitter") {
-      const sp1 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 98 });
-      const sp2 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 114 });
+      const sp1 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 98, reward: 5 });
+      const sp2 = spawnEnemy("scout", enemy.pathIndex, Math.max(1, state.wave), { segIndex: enemy.segIndex, x: enemy.x, y: enemy.y, progress: enemy.progress, speed: 114, reward: 5 });
       if (sp1) addParticles(sp1.x, sp1.y, "#facc15", 6, 80, 2.5);
       if (sp2) addFloatText(enemy.x, enemy.y - enemy.radius - 14, "裂殖×2", "#fde047");
     }
@@ -109,7 +109,7 @@ export function stepEnemies(dt) {
     if (e.hitFlash > 0) e.hitFlash -= dt;
     if (e.slowTimer > 0) { e.slowTimer -= dt; if (e.slowTimer <= 0) e.slowPct = 0; }
     if (e.brittleTimer > 0) e.brittleTimer -= dt;
-    if (e.shredTimer > 0) e.shredTimer -= dt;
+    if (e.shredTimer > 0) { e.shredTimer -= dt; if (e.shredTimer <= 0) e.shredAmount = 0; }
     if (e.stunTimer > 0) e.stunTimer -= dt;
 
     // Shielder Regen
@@ -147,6 +147,10 @@ export function stepEnemies(dt) {
             e.x = targetPt.x;
             e.y = targetPt.y;
             e.segIndex += 1;
+            if (e.segIndex < pts.length - 1) {
+              const nextPt = pts[e.segIndex + 1];
+              e.angle = Math.atan2(nextPt.y - e.y, nextPt.x - e.x);
+            }
             e.progress += 60;
             sound.play("teleport");
             addParticles(e.x, e.y, "#f59e0b", 10, 95, 2.8);
@@ -182,6 +186,7 @@ export function stepEnemies(dt) {
         }
         if (state.coreHp <= 0) {
           state.gameOver = true;
+          recordBestScore(state.mapId, state.score);
           uiHooks.onEndOverlay(false);
           uiHooks.onUiUpdate();
           return true;

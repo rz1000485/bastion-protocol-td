@@ -8,12 +8,13 @@ import { toggleCrystalMark } from "../systems/crystalSystem.js";
 import { placeTower, upgradeTower, cycleTargetMode, sellTower } from "../systems/towerSystem.js";
 import { triggerOrbitalStrike } from "../systems/combatSystem.js";
 import { getCanvas, resizeCanvas } from "../render/canvasUtils.js";
-import { syncThemePalette } from "../render/palette.js";
+import { syncThemePalette, toggleTheme } from "../render/palette.js";
 import { render } from "../render/battlefieldRenderer.js";
 import { els, towerButtons } from "./dom.js";
 import { showToast } from "./toast.js";
+import { isStageModalOpen, isCodexModalOpen, isEndOverlayOpen } from "./modalPause.js";
 import { updateUI } from "./hud.js";
-import { openStageModal, closeStageModal } from "./stageModal.js";
+import { buildStageModalCards, openStageModal, closeStageModal } from "./stageModal.js";
 import {
   renderCodexModal,
   switchCodexTab,
@@ -55,6 +56,7 @@ export function handleCanvasClick(clientX, clientY) {
 
   const existing = state.towers.find((t) => t.gx === gx && t.gy === gy);
   if (existing) {
+    if (state.selectedTowerId !== existing.id) state.upgradePreview = false;
     state.selectedTowerId = existing.id;
     state.selectedBuild = null;
     updateUI();
@@ -64,10 +66,86 @@ export function handleCanvasClick(clientX, clientY) {
     const placed = placeTower(state.selectedBuild, gx, gy);
     if (!placed && state.grid[gy] && state.grid[gy][gx] !== 0 && state.grid[gy][gx] !== 3) {
       state.selectedTowerId = null;
+      state.upgradePreview = false;
       updateUI();
     }
   } else {
     state.selectedTowerId = null;
+    state.upgradePreview = false;
+    updateUI();
+  }
+}
+
+export function handleGlobalKeyDown(e) {
+  if (!e) return;
+  const k = String(e.key || "").toLowerCase();
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) {
+    if (k === "escape" && isCodexModalOpen()) {
+      e.preventDefault?.();
+      e.target.blur?.();
+      closeCodexModal();
+    }
+    return;
+  }
+  if (isStoryModalOpen()) {
+    if (k === " " || k === "enter") {
+      e.preventDefault?.();
+      sound.unlock();
+      advanceStoryOrFinish();
+    } else if (k === "escape") {
+      e.preventDefault?.();
+      sound.unlock();
+      skipStoryModal();
+    }
+    return;
+  }
+  if (isCodexModalOpen()) {
+    if (k === "escape" || k === "c") {
+      e.preventDefault?.();
+      closeCodexModal();
+    }
+    return;
+  }
+  if (isStageModalOpen()) {
+    if (k === "escape") {
+      e.preventDefault?.();
+      closeStageModal();
+    }
+    return;
+  }
+  if (isEndOverlayOpen()) {
+    return;
+  }
+  if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; state.upgradePreview = false; updateUI(); }
+  else if (k === "q") {
+    if (state.orbitalCd <= 0 && !state.gameOver) {
+      state.orbitalMode = !state.orbitalMode;
+      if (state.orbitalMode) state.selectedBuild = null;
+      updateUI();
+    }
+  } else if (k === "b") {
+    sound.unlock();
+    openCurrentStageBriefing();
+  } else if (k === "c") {
+    openCodexModal();
+  } else if (k === " ") {
+    e.preventDefault?.();
+    state.paused = !state.paused;
+    updateUI();
+  } else if (k === "u" && state.selectedTowerId) {
+    upgradeTower(state.selectedTowerId);
+  } else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) {
+    e.preventDefault?.();
+    sellTower(state.selectedTowerId);
+  } else if (k === "escape") {
+    state.selectedBuild = null;
+    state.selectedTowerId = null;
+    state.upgradePreview = false;
+    state.orbitalMode = false;
     updateUI();
   }
 }
@@ -110,6 +188,7 @@ export function bindEvents() {
     e.preventDefault();
     state.selectedBuild = null;
     state.selectedTowerId = null;
+    state.upgradePreview = false;
     state.orbitalMode = false;
     updateUI();
   });
@@ -119,6 +198,7 @@ export function bindEvents() {
       sound.unlock();
       state.orbitalMode = false;
       state.selectedTowerId = null;
+      state.upgradePreview = false;
       state.selectedBuild = state.selectedBuild === id ? null : id;
       updateUI();
     });
@@ -160,7 +240,8 @@ export function bindEvents() {
   });
   els.btnSpeed.addEventListener("click", () => { sound.unlock(); state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1; updateUI(); });
   els.btnPause.addEventListener("click", () => { sound.unlock(); state.paused = !state.paused; updateUI(); });
-  els.btnSound.addEventListener("click", () => { sound.muted = !sound.muted; if (!sound.muted) sound.unlock(); updateUI(); });
+  if (els.btnTheme) els.btnTheme.addEventListener("click", () => { sound.unlock(); toggleTheme(); });
+  els.btnSound.addEventListener("click", () => { sound.toggleMute(); updateUI(); });
   els.btnReset.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
   els.btnOverlayRestart.addEventListener("click", () => { sound.unlock(); resetGame(state.mapId); });
   if (els.btnNextStage) {
@@ -179,64 +260,21 @@ export function bindEvents() {
     updateUI();
   });
   els.btnUpgrade.addEventListener("click", () => { sound.unlock(); upgradeTower(state.selectedTowerId); });
+  els.btnUpgrade.addEventListener("pointerenter", () => { if (state.selectedTowerId) { state.upgradePreview = true; updateUI(); } });
+  els.btnUpgrade.addEventListener("focus", () => { if (state.selectedTowerId) { state.upgradePreview = true; updateUI(); } });
+  els.btnUpgrade.addEventListener("pointerleave", () => { state.upgradePreview = false; updateUI(); });
+  els.btnUpgrade.addEventListener("blur", () => { state.upgradePreview = false; updateUI(); });
   els.btnTarget.addEventListener("click", () => { sound.unlock(); cycleTargetMode(state.selectedTowerId); });
   els.btnSell.addEventListener("click", () => { sound.unlock(); sellTower(state.selectedTowerId); });
 
-  window.addEventListener("keydown", (e) => {
-    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA")) return;
-    const k = e.key.toLowerCase();
-    if (isStoryModalOpen()) {
-      if (k === " " || k === "enter") {
-        e.preventDefault();
-        sound.unlock();
-        advanceStoryOrFinish();
-      } else if (k === "escape") {
-        e.preventDefault();
-        sound.unlock();
-        skipStoryModal();
-      }
-      return;
-    }
-    if (k === "1") { state.selectedBuild = "vulcan"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
-    else if (k === "2") { state.selectedBuild = "cryo"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
-    else if (k === "3") { state.selectedBuild = "mortar"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
-    else if (k === "4") { state.selectedBuild = "tesla"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
-    else if (k === "5") { state.selectedBuild = "railgun"; state.orbitalMode = false; state.selectedTowerId = null; updateUI(); }
-    else if (k === "q") {
-      if (state.orbitalCd <= 0 && !state.gameOver) {
-        state.orbitalMode = !state.orbitalMode;
-        if (state.orbitalMode) state.selectedBuild = null;
-        updateUI();
-      }
-    } else if (k === "b") {
-      sound.unlock();
-      openCurrentStageBriefing();
-    } else if (k === "c") {
-      if (els.codexModal && !els.codexModal.classList.contains("hidden")) closeCodexModal();
-      else openCodexModal();
-    } else if (k === " ") {
-      e.preventDefault();
-      state.paused = !state.paused;
-      updateUI();
-    } else if (k === "u" && state.selectedTowerId) {
-      upgradeTower(state.selectedTowerId);
-    } else if ((k === "s" || k === "backspace" || k === "delete") && state.selectedTowerId) {
-      e.preventDefault();
-      sellTower(state.selectedTowerId);
-    } else if (k === "escape") {
-      closeStageModal();
-      closeCodexModal();
-      state.selectedBuild = null;
-      state.selectedTowerId = null;
-      state.orbitalMode = false;
-      updateUI();
-    }
-  });
+  window.addEventListener("keydown", handleGlobalKeyDown);
 
   window.addEventListener("themechange", () => {
     syncThemePalette();
     render();
-    if (els.codexModal && !els.codexModal.classList.contains("hidden")) renderCodexModal();
+    if (isCodexModalOpen()) renderCodexModal();
+    if (isStageModalOpen()) buildStageModalCards();
+    updateUI();
   });
   window.addEventListener("resize", () => { resizeCanvas(); render(); });
 }

@@ -48,8 +48,10 @@ export function placeTower(typeId, gx, gy) {
   return tower;
 }
 
-export function getTowerStats(tower) {
-  const base = TOWER_DEFS[tower.type].levels[tower.level - 1];
+export function getTowerStats(tower, levelOverride = tower.level) {
+  const levels = TOWER_DEFS[tower.type].levels;
+  const lvlIdx = Math.max(0, Math.min(levels.length - 1, levelOverride - 1));
+  const base = levels[lvlIdx];
   let dmg = base.dmg;
   let range = base.range;
   let rate = base.rate;
@@ -75,6 +77,11 @@ export function getTowerStats(tower) {
   return { ...base, dmg, range, rate };
 }
 
+export function getTowerNextLevelStats(tower) {
+  if (!tower || tower.level >= 3) return null;
+  return getTowerStats(tower, tower.level + 1);
+}
+
 export function upgradeTower(towerId) {
   const tower = state.towers.find((t) => t.id === towerId);
   if (!tower || tower.level >= 3) return false;
@@ -86,6 +93,7 @@ export function upgradeTower(towerId) {
   state.gold -= cur.upgCost;
   tower.invested += cur.upgCost;
   tower.level += 1;
+  if (tower.level >= 3) state.upgradePreview = false;
   sound.play("upgrade");
   addParticles(tower.x, tower.y, TOWER_DEFS[tower.type].color, 16, 110, 3.5);
   addFloatText(tower.x, tower.y - 20, `Lv.${tower.level}`, "#34d399");
@@ -108,7 +116,10 @@ export function sellTower(towerId) {
   const refund = Math.round(tower.invested * SELL_RATIO);
   state.gold += refund;
   state.towers.splice(idx, 1);
-  if (state.selectedTowerId === towerId) state.selectedTowerId = null;
+  if (state.selectedTowerId === towerId) {
+    state.selectedTowerId = null;
+    state.upgradePreview = false;
+  }
   sound.play("sell");
   addParticles(tower.x, tower.y, "#eab308", 10, 75, 2.8);
   addFloatText(tower.x, tower.y - 12, `+${refund}g`, "#facc15");
@@ -228,6 +239,9 @@ export function fireTower(tower, target, stats) {
         if (!nextE) break;
         hitSet.add(nextE.id);
         chainPts.push({ x: nextE.x, y: nextE.y });
+        if (stats.stun) {
+          nextE.stunTimer = Math.max(nextE.stunTimer, nextE.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
+        }
         damageEnemy(nextE, curDmg, 1.0, tower);
         last = nextE;
       }
