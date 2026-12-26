@@ -41,7 +41,7 @@ export function showEndOverlay(isVictory, earnedStars = 0) {
 export function updateUI() {
   if (!els.hudGold) return;
   const stage = MAPS[state.mapId] || STAGES[0];
-  if (els.stageBtnLabel) els.stageBtnLabel.textContent = `选关 · 第 ${stage.code} 关 ${stage.name}`;
+  if (els.stageBtnLabel) els.stageBtnLabel.textContent = `第 ${stage.code} 关 · ${stage.name}`;
   if (els.hudStars) els.hudStars.textContent = `★ ${getTotalStars()}/${STAGES.length * 3}`;
   if (els.codexCount) els.codexCount.textContent = `图鉴 ${getUnlockedCount()}/${Object.keys(ENEMY_DEFS).length}`;
   if (els.codexNewDot) {
