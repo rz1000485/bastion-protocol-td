@@ -11,6 +11,7 @@ export const ORBITAL_DELAY = 0.5;
 export const OVERDRIVE_COOLDOWN = 26;
 export const OVERDRIVE_DURATION = 5.0;
 export const SAVE_KEY = "bastion_td_save_v3";
+export const CHECKPOINT_KEY = "bastion_td_checkpoint_v1";
 export const SAVE_SCHEMA_V3_MAGIC = 0xB3;
 export const SAVE_SCHEMA_V4_MAGIC = 0xB4;
 export const SAVE_SCHEMA_MAGIC = 0xB5;

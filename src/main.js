@@ -5,16 +5,18 @@ import {
   CHARACTERS,
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
+  FINALE_SCENE,
   STAGE_STORIES,
   LORE_ARCHIVES
 } from "./data/story.js";
 import { MEDAL_DEFS } from "./data/medals.js";
-import { state } from "./core/state.js";
+import { state, resetRuntimeStateFields } from "./core/state.js";
 import { registerUiHooks } from "./core/hooks.js";
 import { sound } from "./audio/SoundEngine.js";
 import {
   saveData,
   loadSave,
+  clearCheckpoint,
   recordBestScore,
   recordEndlessWave,
   getMaxEndlessWave,
@@ -25,6 +27,12 @@ import {
   getUnlockedMedalCount,
   getTotalMedalCount
 } from "./storage/saveManager.js";
+import {
+  saveCheckpoint,
+  loadCheckpoint,
+  restoreCheckpoint,
+  getRecommendedBootStageId
+} from "./storage/checkpoint.js";
 import { encodeSaveCode, importSaveCode } from "./storage/saveCode.js";
 import { buildMapGrid, loadMap, resetGame } from "./systems/mapSystem.js";
 import { getStageWaves, startNextWave } from "./systems/waveSystem.js";
@@ -36,6 +44,7 @@ import {
   getTowerStats,
   getTowerNextLevelStats,
   getTowerSpecPreviewStats,
+  getRunTelemetrySummary,
   upgradeTower,
   specializeTower,
   cycleTargetMode,
@@ -118,10 +127,10 @@ function loop(ts) {
 if (typeof window !== "undefined") {
   window.BastionGame = {
     state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, MEDAL_DEFS, saveData,
-    CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
+    CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, FINALE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
     buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
     canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats,
-    upgradeTower, specializeTower, cycleTargetMode, sellTower,
+    getRunTelemetrySummary, upgradeTower, specializeTower, cycleTargetMode, sellTower,
     spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike, triggerOverdrive,
     stepSimulation, render, renderMiniMap, renderEnemyPortrait, renderMedalEmblem,
     renderCharacterAvatar, renderStoryBannerArt, syncThemePalette, toggleTheme,
@@ -130,6 +139,7 @@ if (typeof window !== "undefined") {
     getUnlockedStoryCount, getTotalStoryCount, evaluateLoreUnlocks,
     getUnlockedMedalCount, getTotalMedalCount, evaluateMedals,
     openCurrentStageBriefing, replayStoryByKey, enqueueRadio, handleGlobalKeyDown,
+    saveCheckpoint, loadCheckpoint, restoreCheckpoint, clearCheckpoint, getRecommendedBootStageId,
     encodeSaveCode, importSaveCode, recordBestScore, recordEndlessWave, getMaxEndlessWave,
     getTotalStars, buildStageModalCards, sound
   };
@@ -140,19 +150,31 @@ evaluateLoreUnlocks({ silent: true });
 evaluateMedals({ silent: true });
 initTheme();
 resizeCanvas();
-loadMap("stage1");
-bindEvents();
-updateUI();
-render();
 
-if (!saveData.story.prologueSeen) {
-  const initialScenes = [PROLOGUE_SCENE];
-  if (!saveData.story.seenBriefings.stage1 && STAGE_STORIES.stage1) {
-    initialScenes.push(STAGE_STORIES.stage1.briefing);
-  }
-  playStoryScenes(initialScenes);
+const bootCheckpoint = loadCheckpoint();
+if (bootCheckpoint && restoreCheckpoint(bootCheckpoint)) {
+  bindEvents();
+  updateUI();
+  render();
+  const cpStage = MAPS[state.mapId] || STAGES[0];
+  showToast(`已自动续玩：第 ${cpStage.code} 关「${cpStage.name}」· 已完成第 ${state.wave} 波`);
 } else {
-  handleStageEnterStory("stage1");
+  const bootStageId = getRecommendedBootStageId();
+  const bootDef = MAPS[bootStageId] || STAGES[0];
+  loadMap(bootDef.id);
+  resetRuntimeStateFields(bootDef.startGold);
+  bindEvents();
+  updateUI();
+  render();
+  if (!saveData.story.prologueSeen) {
+    const initialScenes = [PROLOGUE_SCENE];
+    if (!saveData.story.seenBriefings[bootDef.id] && STAGE_STORIES[bootDef.id]) {
+      initialScenes.push(STAGE_STORIES[bootDef.id].briefing);
+    }
+    playStoryScenes(initialScenes);
+  } else {
+    handleStageEnterStory(bootDef.id);
+  }
 }
 
 if (typeof requestAnimationFrame === "function") requestAnimationFrame(loop);

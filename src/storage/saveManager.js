@@ -1,8 +1,10 @@
-import { SAVE_KEY } from "../config/constants.js";
-import { STAGES } from "../data/stages.js";
+import { SAVE_KEY, CHECKPOINT_KEY } from "../config/constants.js";
+import { STAGES, MAPS } from "../data/stages.js";
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { LORE_ARCHIVES } from "../data/story.js";
 import { MEDAL_DEFS } from "../data/medals.js";
+
+let memoryCheckpointRaw = null;
 
 function createEmptyStorySave() {
   return {
@@ -22,6 +24,7 @@ export const saveData = {
   seenEnemies: {},
   enemyKills: {},
   medals: {},
+  lastStageId: "stage1",
   story: createEmptyStorySave()
 };
 
@@ -51,6 +54,7 @@ export function ensureSaveCollections() {
   if (!saveData.seenEnemies || typeof saveData.seenEnemies !== "object") saveData.seenEnemies = {};
   if (!saveData.enemyKills || typeof saveData.enemyKills !== "object") saveData.enemyKills = {};
   if (!saveData.medals || typeof saveData.medals !== "object") saveData.medals = {};
+  if (!saveData.lastStageId || !MAPS[saveData.lastStageId]) saveData.lastStageId = "stage1";
   ensureStorySaveShape();
 }
 
@@ -67,6 +71,7 @@ export function loadSave() {
           saveData.seenEnemies = parsed.seenEnemies && typeof parsed.seenEnemies === "object" ? parsed.seenEnemies : {};
           saveData.enemyKills = parsed.enemyKills && typeof parsed.enemyKills === "object" ? parsed.enemyKills : {};
           saveData.medals = parsed.medals && typeof parsed.medals === "object" ? parsed.medals : {};
+          saveData.lastStageId = (parsed.lastStageId && MAPS[parsed.lastStageId]) ? parsed.lastStageId : "stage1";
           const st = parsed.story && typeof parsed.story === "object" ? parsed.story : {};
           saveData.story = {
             prologueSeen: !!st.prologueSeen,
@@ -91,6 +96,33 @@ export function persistSave() {
   } catch (_) { /* ignore storage restrictions */ }
 }
 
+export function writeRawCheckpoint(rawJson) {
+  memoryCheckpointRaw = String(rawJson);
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(CHECKPOINT_KEY, memoryCheckpointRaw);
+    }
+  } catch (_) { /* ignore storage restrictions */ }
+}
+
+export function readRawCheckpoint() {
+  try {
+    if (typeof localStorage !== "undefined") {
+      return localStorage.getItem(CHECKPOINT_KEY);
+    }
+  } catch (_) { /* ignore storage restrictions */ }
+  return memoryCheckpointRaw;
+}
+
+export function clearCheckpoint() {
+  memoryCheckpointRaw = null;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(CHECKPOINT_KEY);
+    }
+  } catch (_) { /* ignore storage restrictions */ }
+}
+
 export function clearSaveData() {
   saveData.stars = {};
   saveData.bestScore = {};
@@ -98,7 +130,9 @@ export function clearSaveData() {
   saveData.seenEnemies = {};
   saveData.enemyKills = {};
   saveData.medals = {};
+  saveData.lastStageId = "stage1";
   saveData.story = createEmptyStorySave();
+  clearCheckpoint();
   persistSave();
 }
 

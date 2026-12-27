@@ -20,7 +20,7 @@ export function triggerOrbitalStrike(x, y) {
   if (state.gameOver || state.orbitalCd > 0) return false;
   state.orbitalCd = ORBITAL_COOLDOWN;
   state.orbitalMode = false;
-  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false };
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
   state.runStats.orbitalUsed = true;
   state.orbitalStrikes.push({
     x: Math.max(20, Math.min(LOGICAL_W - 20, x)),

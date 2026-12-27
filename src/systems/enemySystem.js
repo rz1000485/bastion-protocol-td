@@ -5,7 +5,7 @@ import { state } from "../core/state.js";
 import { addShake, addFloatText, addParticles } from "../core/effects.js";
 import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
-import { saveData, persistSave, recordBestScore } from "../storage/saveManager.js";
+import { saveData, persistSave, recordBestScore, clearCheckpoint } from "../storage/saveManager.js";
 import { waveHpMultiplier } from "./waveSystem.js";
 import { triggerFirstEnemyRadio, triggerCoreLowRadio } from "./storySystem.js";
 import { evaluateMedals } from "./medalSystem.js";
@@ -87,6 +87,7 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
       dmg *= (1 + specDef.giantSlayer);
     }
   }
+  let shieldDealt = 0;
   if (enemy.shield > 0) {
     enemy.shieldRegenDelay = 3.0;
     const shieldMult = (specDef && specDef.shieldMult)
@@ -95,14 +96,31 @@ export function damageEnemy(enemy, rawDmg, armorIgnore = 0, sourceTower = null) 
     const shieldHit = dmg * shieldMult;
     const absorbed = Math.min(enemy.shield, shieldHit);
     enemy.shield -= absorbed;
+    shieldDealt = absorbed;
     dmg = Math.max(0, dmg - absorbed / shieldMult);
     enemy.hitFlash = 0.08;
-    if (dmg <= 0) return absorbed;
+    if (dmg <= 0) {
+      if (shieldDealt > 0) {
+        if (sourceTower) sourceTower.totalDmg = (sourceTower.totalDmg || 0) + shieldDealt;
+        if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+        state.runStats.totalDmg = (state.runStats.totalDmg || 0) + shieldDealt;
+        if (!sourceTower) state.runStats.orbitalDmg = (state.runStats.orbitalDmg || 0) + shieldDealt;
+      }
+      return absorbed;
+    }
   }
   const effArmor = Math.max(0, enemy.armor - (enemy.shredTimer > 0 ? enemy.shredAmount : 0)) * (1 - armorIgnore);
   let hpDmg = armorIgnore >= 1 ? dmg : Math.max(dmg * 0.2, dmg - effArmor);
   if (enemy.slowTimer > 0 && enemy.brittleTimer > 0) {
     hpDmg *= (1 + (enemy.brittlePct || 0.15));
+  }
+  const effectiveHpDmg = Math.min(Math.max(0, enemy.hp), hpDmg);
+  const totalDealt = shieldDealt + effectiveHpDmg;
+  if (totalDealt > 0) {
+    if (sourceTower) sourceTower.totalDmg = (sourceTower.totalDmg || 0) + totalDealt;
+    if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+    state.runStats.totalDmg = (state.runStats.totalDmg || 0) + totalDealt;
+    if (!sourceTower) state.runStats.orbitalDmg = (state.runStats.orbitalDmg || 0) + totalDealt;
   }
   enemy.hp -= hpDmg;
   enemy.hitFlash = 0.08;
@@ -254,6 +272,7 @@ export function stepEnemies(dt) {
         if (state.coreHp <= 0) {
           state.gameOver = true;
           recordBestScore(state.mapId, state.score);
+          clearCheckpoint();
           uiHooks.onEndOverlay(false);
           uiHooks.onUiUpdate();
           return true;

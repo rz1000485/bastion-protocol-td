@@ -3,6 +3,7 @@ import { STAGES, MAPS } from "../data/stages.js";
 import { state, resetRuntimeStateFields } from "../core/state.js";
 import { uiHooks } from "../core/hooks.js";
 import { initWeatherFlakes } from "./weatherSystem.js";
+import { saveData, persistSave, clearCheckpoint } from "../storage/saveManager.js";
 
 export function buildMapGrid(stageDef) {
   const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -102,6 +103,8 @@ export function loadMap(mapId) {
   state.mapId = def.id;
   state.stageIndex = def.index;
   state.totalWaves = def.waves;
+  saveData.lastStageId = def.id;
+  persistSave();
   const built = buildMapGrid(def);
   state.grid = built.grid;
   state.pathsPx = built.pathsPx;
@@ -121,6 +124,7 @@ export function loadMap(mapId) {
 
 export function resetGame(mapId) {
   const targetDef = MAPS[mapId || state.mapId] || STAGES[0];
+  clearCheckpoint();
   loadMap(targetDef.id);
   resetRuntimeStateFields(targetDef.startGold);
   uiHooks.onResetDom();

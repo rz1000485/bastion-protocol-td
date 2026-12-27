@@ -1,7 +1,7 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC, SAVE_SCHEMA_V4_MAGIC } from "../src/config/constants.js";
+import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, ORBITAL_DELAY, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC, SAVE_SCHEMA_V4_MAGIC } from "../src/config/constants.js";
 import { STAGES } from "../src/data/stages.js";
 import { TOWER_DEFS } from "../src/data/towers.js";
 import { ENEMY_DEFS } from "../src/data/enemies.js";
@@ -27,8 +27,18 @@ import {
   getUnlockedStoryCount,
   getTotalStoryCount,
   getUnlockedMedalCount,
-  getTotalMedalCount
+  getTotalMedalCount,
+  clearCheckpoint
 } from "../src/storage/saveManager.js";
+import {
+  saveCheckpoint,
+  saveCheckpointIfEligible,
+  loadCheckpoint,
+  hasCheckpoint,
+  restoreCheckpoint,
+  getRecommendedBootStageId
+} from "../src/storage/checkpoint.js";
+import { formatCompactNum } from "../src/core/math.js";
 import { encodeSaveCode, importSaveCode } from "../src/storage/saveCode.js";
 import { buildMapGrid, resetGame } from "../src/systems/mapSystem.js";
 import { getStageWaves, describeWave, startNextWave } from "../src/systems/waveSystem.js";
@@ -41,9 +51,10 @@ import {
   getTowerStats,
   upgradeTower,
   cycleTargetMode,
-  sellTower
+  sellTower,
+  getRunTelemetrySummary
 } from "../src/systems/towerSystem.js";
-import { triggerOrbitalStrike } from "../src/systems/combatSystem.js";
+import { triggerOrbitalStrike, stepOrbitalStrikes } from "../src/systems/combatSystem.js";
 import { stepSimulation } from "../src/systems/simulation.js";
 import {
   evaluateLoreUnlocks,
@@ -1271,3 +1282,211 @@ describe("Phase 4: Act II Rift Expedition, Prism Tower, New Enemies & SaveCode v
     assert.equal(saveData.medals.medal_endless_30, true);
   });
 });
+
+describe("Phase 5: Mid-Run Checkpoint Autosave, Smart Frontier Boot & Damage/MVP Telemetry", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage3");
+    state.gold = 20000;
+    registerUiHooks({
+      onRadio: () => {},
+      onToast: () => {},
+      onUiUpdate: () => {},
+      onCodexRefresh: () => {},
+      onEndOverlay: () => {},
+      onResetDom: () => {},
+      onRender: () => {}
+    });
+  });
+
+  it("persists and restores wave-gap checkpoints including shattered golden crystals, revealed boost pads, specs, target modes, and telemetry", () => {
+    const goldCrystal = state.crystals.find((c) => c.revealsBoost);
+    assert.ok(goldCrystal, "stage3 should contain a golden crystal that reveals a boost pad");
+    const gx = goldCrystal.gx;
+    const gy = goldCrystal.gy;
+
+    // Shatter golden crystal -> reveals hidden boost pad at (gx, gy)
+    damageCrystal(goldCrystal, 99999, null);
+    assert.equal(state.grid[gy][gx], 3);
+
+    const tower = placeTower("prism", gx, gy);
+    assert.ok(tower);
+    assert.equal(tower.boosted, true);
+    upgradeTower(tower.id);
+    upgradeTower(tower.id);
+    specializeTower(tower.id, "a");
+    cycleTargetMode(tower.id);
+    tower.kills = 7;
+    tower.totalDmg = 12345;
+    state.runStats.totalDmg = 12345;
+    state.coreHp = 16;
+    state.score = 1850;
+    state.kills = 7;
+    state.speed = 2;
+    state.orbitalCd = 14;
+    state.overdriveCd = 9;
+    state.wave = 3;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+
+    // Clearing intermediate wave creates checkpoint
+    stepSimulation(0.016);
+    const postClearScore = state.score;
+    const postClearOrbitalCd = state.orbitalCd;
+    const postClearOverdriveCd = state.overdriveCd;
+    const postClearTowerDmg = tower.totalDmg;
+    const postClearTotalDmg = state.runStats.totalDmg;
+    assert.ok(postClearScore > 1850, "clearing wave should add wave bonus score");
+    assert.ok(postClearTotalDmg >= 12345);
+    assert.equal(hasCheckpoint(), true);
+    const saved = loadCheckpoint();
+    assert.equal(saved.mapId, "stage3");
+    assert.equal(saved.wave, 3);
+    assert.equal(saved.towers.length, 1);
+
+    // Simulate page reload into a clean runtime state on stage1
+    resetGame("stage1");
+    const ok = restoreCheckpoint(saved);
+    assert.equal(ok, true);
+    assert.equal(state.mapId, "stage3");
+    assert.equal(state.wave, 3);
+    assert.equal(state.coreHp, 16);
+    assert.equal(state.score, postClearScore);
+    assert.equal(state.kills, 7);
+    assert.equal(state.speed, 2);
+    assert.equal(state.orbitalCd, postClearOrbitalCd);
+    assert.equal(state.overdriveCd, postClearOverdriveCd);
+    assert.equal(state.grid[gy][gx], 3);
+    assert.equal(state.towers.length, 1);
+    assert.equal(state.towers[0].type, "prism");
+    assert.equal(state.towers[0].level, 3);
+    assert.equal(state.towers[0].spec, "a");
+    assert.equal(state.towers[0].boosted, true);
+    assert.equal(state.towers[0].targetMode, "strong");
+    assert.equal(state.towers[0].kills, 7);
+    assert.equal(state.towers[0].totalDmg, postClearTowerDmg);
+    assert.equal(state.runStats.totalDmg, postClearTotalDmg);
+  });
+
+  it("clears checkpoints on campaign victory, defeat, resetGame, and clearSaveData, and re-creates on Endless entry", () => {
+    state.wave = 2;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+    assert.equal(hasCheckpoint(), true);
+
+    // Campaign victory clears checkpoint
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+    assert.equal(state.victoryShown, true);
+    assert.equal(hasCheckpoint(), false);
+
+    // Entering Endless Mode re-enables checkpoint saving
+    state.endless = true;
+    assert.equal(saveCheckpointIfEligible(), true);
+    assert.equal(hasCheckpoint(), true);
+
+    // Defeat clears checkpoint
+    state.waveActive = true;
+    state.coreHp = 1;
+    const pts = state.pathsPx[0];
+    spawnEnemy("scout", 0, state.wave, {
+      segIndex: pts.length - 2,
+      x: pts[pts.length - 1].x - 1,
+      y: pts[pts.length - 1].y,
+      progress: 500
+    });
+    assert.equal(stepEnemies(0.1), true);
+    assert.equal(state.gameOver, true);
+    assert.equal(hasCheckpoint(), false);
+
+    // resetGame & clearSaveData also clear checkpoints
+    resetGame("stage1");
+    state.wave = 1;
+    assert.equal(saveCheckpointIfEligible(), true);
+    assert.equal(hasCheckpoint(), true);
+    resetGame("stage1");
+    assert.equal(hasCheckpoint(), false);
+
+    state.wave = 1;
+    assert.equal(saveCheckpointIfEligible(), true);
+    assert.equal(hasCheckpoint(), true);
+    clearSaveData();
+    assert.equal(hasCheckpoint(), false);
+  });
+
+  it("selects smart frontier boot stage from saved progress", () => {
+    // Fresh save -> stage1
+    assert.equal(getRecommendedBootStageId(), "stage1");
+
+    // Prologue seen without stars -> lastStageId
+    saveData.story.prologueSeen = true;
+    saveData.lastStageId = "stage5";
+    assert.equal(getRecommendedBootStageId(), "stage5");
+
+    // Cleared stages 1-3 -> recommends frontier stage4
+    saveData.stars = { stage1: 3, stage2: 2, stage3: 1 };
+    assert.equal(getRecommendedBootStageId(), "stage4");
+
+    // All 12 stages cleared -> resumes lastStageId
+    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    saveData.lastStageId = "stage11";
+    assert.equal(getRecommendedBootStageId(), "stage11");
+  });
+
+  it("tracks non-overkill effective damage across shields and HP, preserves soldMvp, and supports orbital MVP fallback", () => {
+    assert.equal(formatCompactNum(950), "950");
+    assert.equal(formatCompactNum(12345), "12.3k");
+    assert.equal(formatCompactNum(1234567), "1.23M");
+
+    const rail = placeTower("railgun", 0, 0);
+    const vulcan = placeTower("vulcan", 1, 0);
+    const scout = spawnEnemy("scout", 0, 1, { segIndex: 0, x: 100, y: 120, progress: 1 });
+    const fullHp = scout.maxHp;
+    // Deal massive overkill true damage -> counts only actual HP removed
+    damageEnemy(scout, 520, 1.0, rail);
+    assert.equal(rail.totalDmg, fullHp);
+    assert.equal(state.runStats.totalDmg, fullHp);
+
+    // Shield + HP damage both count toward effective totalDmg without overkill
+    const sh = spawnEnemy("shielder", 0, 1, { segIndex: 0, x: 140, y: 120, progress: 2 });
+    sh.shield = 40;
+    sh.maxShield = 40;
+    sh.hp = 60;
+    sh.maxHp = 60;
+    damageEnemy(sh, 500, 1.0, vulcan);
+    assert.equal(vulcan.totalDmg, 100);
+    assert.equal(state.runStats.totalDmg, fullHp + 100);
+
+    // Selling the highest-damage tower preserves it as soldMvp
+    const soldId = vulcan.id;
+    sellTower(soldId);
+    assert.ok(state.runStats.soldMvp);
+    assert.equal(state.runStats.soldMvp.type, "vulcan");
+    assert.equal(state.runStats.soldMvp.totalDmg, 100);
+    const summary1 = getRunTelemetrySummary();
+    assert.equal(summary1.totalDmg, fullHp + 100);
+    assert.equal(summary1.mvp.isOrbital, false);
+    assert.equal(summary1.mvp.type, "vulcan");
+    assert.equal(summary1.mvp.totalDmg, 100);
+
+    // Orbital strike fallback MVP when no tower dealt damage
+    resetGame("stage3");
+    const target = spawnEnemy("bastion", 0, 1, { segIndex: 0, x: 200, y: 200, progress: 1 });
+    target.hp = 120;
+    target.maxHp = 120;
+    target.shield = 0;
+    triggerOrbitalStrike(200, 200);
+    stepOrbitalStrikes(ORBITAL_DELAY + 0.1);
+    const summary2 = getRunTelemetrySummary();
+    assert.equal(summary2.totalDmg, 120);
+    assert.equal(summary2.mvp.isOrbital, true);
+    assert.equal(summary2.mvp.sharePct, 100);
+  });
+});
+

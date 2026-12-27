@@ -7,6 +7,7 @@ import { startNextWave } from "../systems/waveSystem.js";
 import { toggleCrystalMark } from "../systems/crystalSystem.js";
 import { placeTower, upgradeTower, specializeTower, cycleTargetMode, sellTower } from "../systems/towerSystem.js";
 import { triggerOrbitalStrike, triggerOverdrive } from "../systems/combatSystem.js";
+import { saveCheckpointIfEligible } from "../storage/checkpoint.js";
 import { getCanvas, resizeCanvas } from "../render/canvasUtils.js";
 import { syncThemePalette, toggleTheme } from "../render/palette.js";
 import { render } from "../render/battlefieldRenderer.js";
@@ -280,6 +281,7 @@ export function bindEvents() {
   els.btnEndless.addEventListener("click", () => {
     sound.unlock();
     state.endless = true;
+    saveCheckpointIfEligible();
     els.endOverlay.classList.add("hidden");
     showToast("无尽模式开启：敌军强度持续飙升！");
     updateUI();

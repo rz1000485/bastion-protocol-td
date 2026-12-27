@@ -6,7 +6,11 @@ import { triggerGoldenCrystalRadio } from "./storySystem.js";
 
 export function damageCrystal(crystal, rawDmg, sourceTower = null) {
   if (!crystal || crystal.hp <= 0) return 0;
+  const dealt = Math.min(Math.max(0, crystal.hp), rawDmg);
   crystal.hp -= rawDmg;
+  if (sourceTower && dealt > 0) {
+    sourceTower.totalDmg = (sourceTower.totalDmg || 0) + dealt;
+  }
   crystal.hitFlash = 0.08;
   if (crystal.hp <= 0) {
     const idx = state.crystals.findIndex((c) => c.id === crystal.id);

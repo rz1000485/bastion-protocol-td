@@ -41,13 +41,14 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
+  overflow-y: auto;
   z-index: 10;
 }
 .overlay-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
-  max-width: 400px;
+  max-width: 430px;
   width: 100%;
   padding: 20px;
   text-align: center;
@@ -61,8 +62,9 @@
 .overlay-stars { font-size: 24px; letter-spacing: 0.15em; color: #eab308; line-height: 1.2; }
 .overlay-stats {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 24px;
+  gap: 16px;
   padding: 10px 0;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
@@ -71,6 +73,17 @@
 }
 .overlay-stats .val { font-size: 18px; font-weight: 700; margin-top: 2px; color: var(--fg); }
 .overlay-stats .lbl { color: var(--muted); }
+.overlay-mvp {
+  font-size: 12px;
+  line-height: 1.45;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.overlay-mvp strong { color: #fbbf24; }
 .noscript-overlay {
   position: absolute;
   top: 0; right: 0; bottom: 0; left: 0;
@@ -169,6 +182,8 @@
 .insp-panel { display: flex; flex-direction: column; gap: 8px; }
 .insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .insp-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
+#insp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#insp-kills { flex-shrink: 0; white-space: nowrap; }
 .badge {
   font-size: 12px;
   font-weight: 600;

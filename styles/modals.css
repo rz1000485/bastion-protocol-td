@@ -118,6 +118,8 @@
 }
 @media (max-width: 720px) {
   .wave-preview { display: none; }
+  .overlay { position: fixed; z-index: 35; padding: 14px; }
+  .overlay-card { max-height: 90vh; overflow-y: auto; }
   .tower-strip { display: flex; overflow-x: auto; width: 0; min-width: 100%; max-width: 100%; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
   .tower-card { flex: 0 0 132px; }
   .codex-grid { grid-template-columns: 1fr; padding: 10px 12px; }

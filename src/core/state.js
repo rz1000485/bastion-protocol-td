@@ -50,7 +50,10 @@ export const state = {
   newlyUnlockedMedals: new Set(),
   runStats: {
     peakTowers: 0,
-    orbitalUsed: false
+    orbitalUsed: false,
+    totalDmg: 0,
+    orbitalDmg: 0,
+    soldMvp: null
   },
   runFlags: {
     weatherRadioShown: false,
@@ -108,7 +111,10 @@ export function resetRuntimeStateFields(startGold) {
   state.specPreview = null;
   state.runStats = {
     peakTowers: 0,
-    orbitalUsed: false
+    orbitalUsed: false,
+    totalDmg: 0,
+    orbitalDmg: 0,
+    soldMvp: null
   };
   state.runFlags = {
     weatherRadioShown: false,

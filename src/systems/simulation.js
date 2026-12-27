@@ -2,7 +2,8 @@ import { LOGICAL_W, LOGICAL_H, MAX_CORE_HP } from "../config/constants.js";
 import { state } from "../core/state.js";
 import { addFloatText } from "../core/effects.js";
 import { uiHooks } from "../core/hooks.js";
-import { saveData, persistSave, recordBestScore, recordEndlessWave } from "../storage/saveManager.js";
+import { saveData, persistSave, recordBestScore, recordEndlessWave, clearCheckpoint } from "../storage/saveManager.js";
+import { saveCheckpoint } from "../storage/checkpoint.js";
 import { stepWeather } from "./weatherSystem.js";
 import { spawnEnemy, stepEnemies } from "./enemySystem.js";
 import { stepTowers } from "./towerSystem.js";
@@ -64,6 +65,7 @@ export function stepSimulation(rawDt) {
     addFloatText(LOGICAL_W / 2, LOGICAL_H / 2 - 40, `波次肃清 +${clearBonus}g`, "#34d399");
     if (state.wave === state.totalWaves && !state.endless && !state.victoryShown) {
       state.victoryShown = true;
+      clearCheckpoint();
       const earnedStars = state.coreHp === MAX_CORE_HP ? 3 : state.coreHp >= 12 ? 2 : 1;
       const prevStars = saveData.stars[state.mapId] || 0;
       if (earnedStars > prevStars) saveData.stars[state.mapId] = earnedStars;
@@ -75,6 +77,7 @@ export function stepSimulation(rawDt) {
         uiHooks.onUiUpdate();
       });
     } else {
+      saveCheckpoint();
       uiHooks.onToast(`第 ${state.wave} 波肃清，奖励 +${clearBonus}g`);
     }
     uiHooks.onUiUpdate();

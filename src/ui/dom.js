@@ -95,6 +95,8 @@ export function initDomRefs() {
     endWave: "end-wave",
     endKills: "end-kills",
     endScore: "end-score",
+    endDmg: "end-dmg",
+    endMvp: "end-mvp",
     btnNextStage: "btn-next-stage",
     btnEndless: "btn-endless",
     btnOverlayRestart: "btn-overlay-restart"

@@ -18,3 +18,10 @@ export function parseLuminance(colorStr) {
   if (m) return (0.2126 * (+m[1]) + 0.7152 * (+m[2]) + 0.0722 * (+m[3])) / 255;
   return null;
 }
+
+export function formatCompactNum(val) {
+  const n = Math.max(0, Math.round(Number(val) || 0));
+  if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`;
+  if (n >= 10000) return `${(n / 1000).toFixed(1)}k`;
+  return String(n);
+}

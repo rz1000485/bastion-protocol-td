@@ -8,6 +8,7 @@ import { sound } from "../audio/SoundEngine.js";
 import { damageEnemy } from "./enemySystem.js";
 import { damageCrystal } from "./crystalSystem.js";
 import { evaluateMedals } from "./medalSystem.js";
+import { saveCheckpointIfEligible } from "../storage/checkpoint.js";
 
 export function canPlaceTower(gx, gy) {
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
@@ -42,15 +43,17 @@ export function placeTower(typeId, gx, gy) {
     angle: 0,
     cooldown: 0,
     recoil: 0,
-    kills: 0
+    kills: 0,
+    totalDmg: 0
   };
   state.towers.push(tower);
-  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false };
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
   state.runStats.peakTowers = Math.max(state.runStats.peakTowers || 0, state.towers.length);
   state.selectedTowerId = tower.id;
   sound.play("build");
   addParticles(tower.x, tower.y, boosted ? "#f59e0b" : def.color, 12, 85, 3);
   if (boosted) addFloatText(tower.x, tower.y - 18, "增幅强化!", "#fbbf24");
+  saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return tower;
 }
@@ -125,6 +128,7 @@ export function specializeTower(towerId, branchKey) {
   addParticles(tower.x, tower.y, branchKey === "a" ? "#fbbf24" : "#38bdf8", 22, 135, 3.8);
   addFloatText(tower.x, tower.y - 22, spec.name, branchKey === "a" ? "#fbbf24" : "#38bdf8");
   evaluateMedals();
+  saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return true;
 }
@@ -144,6 +148,7 @@ export function upgradeTower(towerId) {
   sound.play("upgrade");
   addParticles(tower.x, tower.y, TOWER_DEFS[tower.type].color, 16, 110, 3.5);
   addFloatText(tower.x, tower.y - 20, `Lv.${tower.level}`, "#34d399");
+  saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return true;
 }
@@ -152,6 +157,7 @@ export function cycleTargetMode(towerId) {
   const tower = state.towers.find((t) => t.id === towerId);
   if (!tower) return null;
   tower.targetMode = TARGET_MODES[(TARGET_MODES.indexOf(tower.targetMode) + 1) % TARGET_MODES.length];
+  saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return tower.targetMode;
 }
@@ -160,6 +166,16 @@ export function sellTower(towerId) {
   const idx = state.towers.findIndex((t) => t.id === towerId);
   if (idx === -1) return 0;
   const tower = state.towers[idx];
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+  if ((tower.totalDmg || 0) > ((state.runStats.soldMvp && state.runStats.soldMvp.totalDmg) || 0)) {
+    state.runStats.soldMvp = {
+      type: tower.type,
+      level: tower.level,
+      spec: tower.spec || null,
+      kills: tower.kills || 0,
+      totalDmg: tower.totalDmg || 0
+    };
+  }
   const refund = Math.round(tower.invested * SELL_RATIO);
   state.gold += refund;
   state.towers.splice(idx, 1);
@@ -171,8 +187,61 @@ export function sellTower(towerId) {
   sound.play("sell");
   addParticles(tower.x, tower.y, "#eab308", 10, 75, 2.8);
   addFloatText(tower.x, tower.y - 12, `+${refund}g`, "#facc15");
+  saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return refund;
+}
+
+export function getRunTelemetrySummary() {
+  const totalDmg = Math.round(state.runStats ? (state.runStats.totalDmg || 0) : 0);
+  const orbitalDmg = Math.round(state.runStats ? (state.runStats.orbitalDmg || 0) : 0);
+  let best = null;
+  for (const t of state.towers) {
+    if ((t.totalDmg || 0) > ((best && best.totalDmg) || 0)) {
+      best = t;
+    }
+  }
+  const sold = state.runStats && state.runStats.soldMvp;
+  if (sold && (sold.totalDmg || 0) > ((best && best.totalDmg) || 0)) {
+    best = sold;
+  }
+  if (best && (best.totalDmg || 0) > 0) {
+    const def = TOWER_DEFS[best.type];
+    const specShort = best.spec && def.specs && def.specs[best.spec] ? def.specs[best.spec].short : null;
+    const title = specShort ? `${def.name}·${specShort}` : `${def.name} Lv.${best.level}`;
+    const mvpDmg = Math.round(best.totalDmg);
+    const effectiveTotal = Math.max(totalDmg, mvpDmg);
+    const sharePct = Math.min(100, Math.round((mvpDmg / Math.max(1, effectiveTotal)) * 100));
+    return {
+      totalDmg: effectiveTotal,
+      orbitalDmg,
+      mvp: {
+        isOrbital: false,
+        type: best.type,
+        name: def.name,
+        title,
+        totalDmg: mvpDmg,
+        kills: best.kills || 0,
+        sharePct
+      }
+    };
+  }
+  if (orbitalDmg > 0) {
+    return {
+      totalDmg: Math.max(totalDmg, orbitalDmg),
+      orbitalDmg,
+      mvp: {
+        isOrbital: true,
+        type: "orbital",
+        name: "轨道轰炸",
+        title: "天基轨道轰炸",
+        totalDmg: orbitalDmg,
+        kills: 0,
+        sharePct: 100
+      }
+    };
+  }
+  return { totalDmg, orbitalDmg, mvp: null };
 }
 
 export function pickTarget(tower, range) {

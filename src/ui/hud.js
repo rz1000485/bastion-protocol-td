@@ -6,7 +6,8 @@ import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
 import { saveData, getTotalStars, getUnlockedCount } from "../storage/saveManager.js";
 import { describeWave } from "../systems/waveSystem.js";
-import { getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats } from "../systems/towerSystem.js";
+import { getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats, getRunTelemetrySummary } from "../systems/towerSystem.js";
+import { formatCompactNum } from "../core/math.js";
 import { palette } from "../render/palette.js";
 import { els, towerButtons } from "./dom.js";
 
@@ -33,6 +34,19 @@ export function showEndOverlay(isVictory, earnedStars = 0) {
   els.endWave.textContent = `${state.wave}`;
   els.endKills.textContent = `${state.kills}`;
   els.endScore.textContent = `${state.score}`;
+  const telemetry = getRunTelemetrySummary();
+  if (els.endDmg) els.endDmg.textContent = formatCompactNum(telemetry.totalDmg);
+  if (els.endMvp) {
+    if (telemetry.mvp) {
+      const m = telemetry.mvp;
+      els.endMvp.classList.remove("hidden");
+      els.endMvp.textContent = m.isOrbital
+        ? `MVP 武装：${m.title} · 输出 ${formatCompactNum(m.totalDmg)} (${m.sharePct}%)`
+        : `MVP 武装：${m.title} · 输出 ${formatCompactNum(m.totalDmg)} (${m.sharePct}%) · 击杀 ${m.kills}`;
+    } else {
+      els.endMvp.classList.add("hidden");
+    }
+  }
   if (els.btnNextStage) els.btnNextStage.classList.toggle("hidden", !hasNext);
   if (els.btnEndless) els.btnEndless.classList.toggle("hidden", !isVictory);
   els.endOverlay.classList.remove("hidden");
@@ -149,7 +163,7 @@ export function updateUI() {
       els.inspLevel.textContent = `Lv.${sel.level}`;
     }
     if (els.inspBoost) els.inspBoost.classList.toggle("hidden", !sel.boosted);
-    els.inspKills.textContent = `击杀 ${sel.kills}`;
+    els.inspKills.textContent = `总伤 ${formatCompactNum(sel.totalDmg || 0)} · 击杀 ${sel.kills}`;
     if (previewSt) {
       els.inspDmg.innerHTML = previewSt.dmg !== st.dmg ? `${st.dmg}<span class="stat-up">→${previewSt.dmg}</span>` : `${st.dmg}`;
       els.inspRange.innerHTML = previewSt.range !== st.range ? `${st.range}<span class="stat-up">→${previewSt.range}</span>` : `${st.range}`;
