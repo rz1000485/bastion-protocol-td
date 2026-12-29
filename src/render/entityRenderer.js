@@ -124,6 +124,57 @@ export function drawTowerSprite(ctxOrTower, towerOrAlpha = 1, maybeAlpha = 1) {
     ctx.beginPath();
     ctx.arc(3 + recoilShift * 0.4, 0, 3.4 + focusBoost * 1.4, 0, Math.PI * 2);
     ctx.fill();
+  } else if (tower.type === "beacon") {
+    const coreCol = tower.spec === "a" ? "#fbbf24" : tower.spec === "b" ? "#38bdf8" : def.color;
+    const darkCol = tower.spec === "a" ? "#78350f" : tower.spec === "b" ? "#0c4a6e" : (def.darkColor || "#0f766e");
+    const hiCol = tower.spec === "a" ? "#fef3c7" : tower.spec === "b" ? "#e0f2fe" : "#99f6e4";
+    ctx.strokeStyle = tower.spec === "a" ? "rgba(251, 191, 36, 0.58)" : tower.spec === "b" ? "rgba(56, 189, 248, 0.58)" : "rgba(20, 184, 166, 0.52)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, 14.5 + Math.sin(state.time * 4) * 0.8, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = darkCol;
+    ctx.strokeStyle = coreCol;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 - Math.PI / 6;
+      const px = Math.cos(a) * 10.5;
+      const py = Math.sin(a) * 10.5;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.save();
+    ctx.rotate(state.time * 2.4);
+    ctx.strokeStyle = hiCol;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0); ctx.lineTo(12, 0);
+    ctx.stroke();
+    ctx.fillStyle = coreCol;
+    ctx.fillRect(7, -4.5, 4, 9);
+    ctx.fillStyle = hiCol;
+    ctx.beginPath(); ctx.arc(10, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = hiCol;
+    ctx.beginPath(); ctx.arc(0, 0, 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (tower.type !== "beacon" && alpha === 1 && state.towers && state.towers.length > 0) {
+    const bDef = TOWER_DEFS.beacon;
+    const hasBeaconBuff = bDef && state.towers.some((b) => {
+      if (b.type !== "beacon") return false;
+      const bStats = b.level >= 3 && b.spec && bDef.specs
+        ? bDef.specs[b.spec]
+        : bDef.levels[Math.max(0, Math.min(bDef.levels.length - 1, (b.level || 1) - 1))];
+      const auraR = ((bStats && bStats.auraRange) || 135) * (b.boosted ? 1.15 : 1);
+      const dx = b.x - tower.x;
+      const dy = b.y - tower.y;
+      return dx * dx + dy * dy <= auraR * auraR;
+    });
+    if (hasBeaconBuff) {
+      ctx.fillStyle = "#2dd4bf";
+      ctx.beginPath(); ctx.arc(13.5, -13.5, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
   ctx.restore();
 }
@@ -160,6 +211,18 @@ export function drawEnemy(ctxOrEnemy, maybeEnemy) {
     ctx.strokeStyle = "#e879f9";
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.arc(0, 0, e.radius + 3, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (e.markTimer > 0) {
+    ctx.save();
+    const mr = (e.radius + 5) * (1 + Math.sin(state.time * 7) * 0.08);
+    ctx.rotate(state.time * 1.8);
+    ctx.strokeStyle = "#2dd4bf";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -mr); ctx.lineTo(mr, 0); ctx.lineTo(0, mr); ctx.lineTo(-mr, 0);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
   }
   ctx.fillStyle = palette.shadow;
   ctx.beginPath(); ctx.ellipse(0, e.radius * 0.5, e.radius * 0.9, e.radius * 0.5, 0, 0, Math.PI * 2); ctx.fill();
@@ -238,11 +301,61 @@ export function drawEnemy(ctxOrEnemy, maybeEnemy) {
     drawRoundedRect(ctx, -e.radius, -e.radius * 0.88, e.radius * 2, e.radius * 1.76, 6); ctx.fill();
     ctx.lineWidth = 2.6; ctx.strokeStyle = "#facc15"; ctx.stroke();
     ctx.fillStyle = "#facc15"; ctx.beginPath(); ctx.arc(4, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+  } else if (e.type === "overlord") {
+    ctx.save();
+    ctx.rotate(-state.time * 1.6);
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(0, 0, e.radius + 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    ctx.rotate(e.angle);
+    ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : "#831843";
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(e.radius + 6, 0);
+    ctx.lineTo(e.radius * 0.25, -e.radius * 1.12);
+    ctx.lineTo(-e.radius * 0.7, -e.radius * 0.95);
+    ctx.lineTo(-e.radius * 0.42, -e.radius * 0.34);
+    ctx.lineTo(-e.radius * 1.05, 0);
+    ctx.lineTo(-e.radius * 0.42, e.radius * 0.34);
+    ctx.lineTo(-e.radius * 0.7, e.radius * 0.95);
+    ctx.lineTo(e.radius * 0.25, e.radius * 1.12);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : "#ec4899";
+    ctx.strokeStyle = "#fbcfe8";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(e.radius + 2, -3);
+    ctx.lineTo(e.radius * 0.55, -e.radius * 0.58);
+    ctx.lineTo(-e.radius * 0.45, -e.radius * 0.48);
+    ctx.lineTo(-e.radius * 0.2, 0);
+    ctx.lineTo(-e.radius * 0.45, e.radius * 0.48);
+    ctx.lineTo(e.radius * 0.55, e.radius * 0.58);
+    ctx.lineTo(e.radius + 2, 3);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.moveTo(e.radius * 0.55, -e.radius * 0.7); ctx.lineTo(e.radius + 7, -e.radius * 0.45); ctx.lineTo(e.radius * 0.75, -e.radius * 0.28); ctx.closePath();
+    ctx.moveTo(e.radius * 0.55, e.radius * 0.7); ctx.lineTo(e.radius + 7, e.radius * 0.45); ctx.lineTo(e.radius * 0.75, e.radius * 0.28); ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath(); ctx.arc(2, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#831843";
+    ctx.beginPath(); ctx.arc(3.5, 0, 2.4, 0, Math.PI * 2); ctx.fill();
   }
   ctx.restore();
 
-  const barW = e.type === "titan" ? 44 : e.type === "harbinger" ? 36 : Math.max(24, e.radius * 1.9);
-  const barH = e.type === "titan" ? 5 : 4;
+  const barW = e.type === "overlord" ? 48 : e.type === "titan" ? 44 : e.type === "harbinger" ? 36 : Math.max(24, e.radius * 1.9);
+  const barH = (e.type === "titan" || e.type === "overlord") ? 5 : 4;
   const bx = e.x - barW / 2;
   const by = e.y - e.radius - 10;
   const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));

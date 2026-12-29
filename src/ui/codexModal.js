@@ -1,7 +1,8 @@
-import { STAGES } from "../data/stages.js";
+import { STAGES, MAPS } from "../data/stages.js";
 import { TOWER_DEFS } from "../data/towers.js";
 import { ENEMY_DEFS, CODEX_ENEMY_ORDER, TERRAIN_CODEX_ITEMS } from "../data/enemies.js";
 import { MEDAL_DEFS, MEDAL_TIER_LABELS } from "../data/medals.js";
+import { TECH_NODES } from "../data/techTree.js";
 import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
 import {
@@ -19,8 +20,19 @@ import {
 import { encodeSaveCode, importSaveCode } from "../storage/saveCode.js";
 import { waveHpMultiplier } from "../systems/waveSystem.js";
 import { getStoryArchiveData } from "../systems/storySystem.js";
+import { applyPreBattleLoadout } from "../systems/mapSystem.js";
+import {
+  getTechNodeRank,
+  getSpentTechStars,
+  getAvailableTechStars,
+  getNextTechCost,
+  upgradeTechNode,
+  resetTechTree,
+  setTechDisabled
+} from "../systems/techSystem.js";
 import { renderEnemyPortrait } from "../render/portraitRenderer.js";
 import { renderMedalEmblem } from "../render/medalRenderer.js";
+import { render } from "../render/battlefieldRenderer.js";
 import { els } from "./dom.js";
 import { showToast } from "./toast.js";
 import { enterModalPause, exitModalPauseIfClear, isStoryModalActive } from "./modalPause.js";
@@ -35,6 +47,19 @@ function setSaveCodeStatus(msg, kind = "") {
   if (kind) els.saveCodeStatus.classList.add(kind);
 }
 
+function syncPreBattleLoadoutIfReady() {
+  if (state.wave !== 0 || state.waveActive || state.towers.length > 0) return;
+  const stageDef = MAPS[state.mapId];
+  if (!stageDef) return;
+  const expectedCrystals = Array.isArray(stageDef.crystals) ? stageDef.crystals.length : 0;
+  const untouchedCrystals = state.crystals.length === expectedCrystals && state.crystals.every((c) => c.hp === c.maxHp);
+  if (untouchedCrystals) {
+    applyPreBattleLoadout(stageDef.startGold);
+    render();
+    updateUI();
+  }
+}
+
 export function renderCodexModal() {
   const unlocked = getUnlockedCount();
   const total = Object.keys(ENEMY_DEFS).length;
@@ -42,6 +67,7 @@ export function renderCodexModal() {
   const storyTotal = getTotalStoryCount();
   const medalUnlocked = getUnlockedMedalCount();
   const medalTotal = getTotalMedalCount();
+  const availTech = getAvailableTechStars();
 
   if (els.codexTabEnemies) {
     els.codexTabEnemies.textContent = `敌方情报 (${unlocked}/${total})`;
@@ -49,6 +75,10 @@ export function renderCodexModal() {
   }
   if (els.codexTabTerrain) els.codexTabTerrain.classList.toggle("active", state.codexTab === "terrain");
   if (els.codexTabTowers) els.codexTabTowers.classList.toggle("active", state.codexTab === "towers");
+  if (els.codexTabTech) {
+    els.codexTabTech.textContent = `指挥科技 (★${availTech})`;
+    els.codexTabTech.classList.toggle("active", state.codexTab === "tech");
+  }
   if (els.codexTabMedals) {
     els.codexTabMedals.textContent = `战术勋章 (${medalUnlocked}/${medalTotal})`;
     els.codexTabMedals.classList.toggle("active", state.codexTab === "medals");
@@ -140,6 +170,97 @@ export function renderCodexModal() {
     ovd.innerHTML = `<div class="codex-title"><span><span class="dot" style="background:#0284c7;margin-right:6px;"></span>全军超频（快捷键 W）</span><span class="codex-role">冷却 26s · 持续 5s</span></div>
       <div class="codex-trait">免费指挥官技能，立即使场上全体炮塔<strong>攻速 +35%（间隔×0.74）/ 射程 +10%</strong>，并在持续期间免疫极寒暴风雪减速影响。</div>`;
     els.codexContent.appendChild(ovd);
+  } else if (state.codexTab === "tech") {
+    const spentTech = getSpentTechStars();
+    const totalStars = getTotalStars();
+
+    const techHead = document.createElement("div");
+    techHead.className = "codex-section-header tech-summary-header";
+
+    const headText = document.createElement("div");
+    headText.className = "tech-summary-text";
+    headText.innerHTML = `<strong>指挥部科技树</strong> · 可用星章 <span class="stars-gold">★ ${availTech}</span>（已投入 ${spentTech} / 总计 ${totalStars}）${state.dailyChallengeKey ? '<span class="tech-daily-lock">每日突袭强制采用标准无科技模式</span>' : ""}`;
+
+    const headActions = document.createElement("div");
+    headActions.className = "tech-summary-actions";
+
+    const puristBtn = document.createElement("button");
+    puristBtn.type = "button";
+    puristBtn.className = `btn${saveData.techDisabled ? " btn-primary" : ""}`;
+    puristBtn.textContent = saveData.techDisabled ? "标准无科技模式：已开启（点击恢复科技）" : "标准无科技模式：关闭";
+    puristBtn.addEventListener("click", () => {
+      sound.unlock();
+      const next = setTechDisabled(!saveData.techDisabled);
+      syncPreBattleLoadoutIfReady();
+      showToast(next ? "已开启标准无科技模式" : "已恢复指挥部科技加成");
+    });
+
+    const resetBtn = document.createElement("button");
+    resetBtn.type = "button";
+    resetBtn.className = "btn btn-sell";
+    resetBtn.textContent = "免费重置全部科技";
+    resetBtn.disabled = spentTech === 0;
+    resetBtn.addEventListener("click", () => {
+      sound.unlock();
+      resetTechTree();
+      syncPreBattleLoadoutIfReady();
+      showToast("已免费重置全部科技节点");
+    });
+
+    headActions.appendChild(puristBtn);
+    headActions.appendChild(resetBtn);
+    techHead.appendChild(headText);
+    techHead.appendChild(headActions);
+    els.codexContent.appendChild(techHead);
+
+    for (const node of TECH_NODES) {
+      const rank = getTechNodeRank(node.id);
+      const cost = getNextTechCost(node.id);
+      const isMax = rank >= node.maxRank;
+      const canAfford = cost !== null && availTech >= cost;
+
+      const card = document.createElement("div");
+      card.className = `codex-card tech-card${saveData.techDisabled ? " tech-suppressed" : ""}`;
+      card.style.setProperty("--tech-color", node.color);
+
+      const title = document.createElement("div");
+      title.className = "codex-title";
+      title.innerHTML = `<span><span class="lore-code">${node.code}</span><span class="dot" style="background:${node.color};margin-right:6px;"></span>${node.name}</span><span class="codex-role tech-rank-badge">Lv.${rank}/${node.maxRank}</span>`;
+
+      const desc = document.createElement("div");
+      desc.className = "codex-trait";
+      desc.textContent = node.desc;
+
+      const effects = document.createElement("div");
+      effects.className = "tech-effects-row";
+      effects.innerHTML = `<span class="tech-cur-effect">当前：<strong>${node.formatEffect(rank)}</strong></span>
+        <span class="tech-next-effect">下一级：${isMax ? "已满级" : node.formatNextEffect(rank + 1)}</span>`;
+
+      const actionRow = document.createElement("div");
+      actionRow.className = "tech-card-actions";
+      const upgBtn = document.createElement("button");
+      upgBtn.type = "button";
+      upgBtn.className = `btn${isMax ? "" : " btn-primary"}`;
+      upgBtn.textContent = isMax ? "已满级" : `升级 (消耗 ${cost}★)`;
+      upgBtn.disabled = isMax || !canAfford;
+      upgBtn.addEventListener("click", () => {
+        sound.unlock();
+        const res = upgradeTechNode(node.id);
+        if (res.ok) {
+          syncPreBattleLoadoutIfReady();
+          showToast(`${node.name} 升至 Lv.${res.rank}`);
+        } else {
+          showToast(res.error || "可用星章不足");
+        }
+      });
+      actionRow.appendChild(upgBtn);
+
+      card.appendChild(title);
+      card.appendChild(desc);
+      card.appendChild(effects);
+      card.appendChild(actionRow);
+      els.codexContent.appendChild(card);
+    }
   } else if (state.codexTab === "medals") {
     const summaryHead = document.createElement("div");
     summaryHead.className = "codex-section-header";
@@ -192,7 +313,7 @@ export function renderCodexModal() {
       } else {
         const row = document.createElement("div");
         row.className = "codex-replay-row";
-        if (item.key === "prologue" || item.key === "epilogue" || item.key === "finale") {
+        if (item.key === "prologue" || item.key === "epilogue" || item.key === "finale" || item.key === "act3_finale") {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "btn btn-primary btn-replay";
@@ -286,6 +407,11 @@ export function openCodexModal() {
   updateUI();
 }
 
+export function openTechModal() {
+  state.codexTab = "tech";
+  openCodexModal();
+}
+
 export function closeCodexModal() {
   if (els.codexModal) els.codexModal.classList.add("hidden");
   exitModalPauseIfClear();
@@ -331,6 +457,7 @@ export function handleImportSave() {
     showToast(res.error);
     return;
   }
+  syncPreBattleLoadoutIfReady();
   renderCodexModal();
   if (els.stageModal && !els.stageModal.classList.contains("hidden")) buildStageModalCards();
   updateUI();
@@ -354,6 +481,7 @@ export function handleResetSave() {
   clearTimeout(state._resetConfirmTimer);
   state.resetConfirm = false;
   clearSaveData();
+  syncPreBattleLoadoutIfReady();
   state.newlyUnlocked = new Set();
   state.newlyUnlockedStory = new Set();
   state.newlyUnlockedMedals = new Set();

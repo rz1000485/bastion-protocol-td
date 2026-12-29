@@ -43,9 +43,17 @@ function isMedalEarned(medalId, campaignVictory) {
     case "medal_endless_30":
       return getMaxEndlessWave() >= 30;
     case "medal_rift_conqueror":
-      return STAGES.every((s) => (saveData.stars[s.id] || 0) >= 1);
+      return STAGES.slice(0, 12).every((s) => (saveData.stars[s.id] || 0) >= 1);
     case "medal_supreme_marshal":
+      return getTotalStars() >= 36;
+    case "medal_abyss_breaker":
+      return STAGES.every((s) => (saveData.stars[s.id] || 0) >= 1);
+    case "medal_eternal_marshal":
       return getTotalStars() >= STAGES.length * 3;
+    case "medal_contract_victor":
+      return (saveData.contractClears || 0) >= 1 || (campaignVictory && Array.isArray(state.activeMutators) && state.activeMutators.length >= 2);
+    case "medal_daily_vanguard":
+      return (saveData.dailyClears || 0) >= 1 || (campaignVictory && Boolean(state.dailyChallengeKey));
     default:
       return false;
   }

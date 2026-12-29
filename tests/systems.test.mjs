@@ -1,16 +1,32 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
-import { COLS, ROWS, MAX_CORE_HP, SELL_RATIO, ORBITAL_DELAY, SAVE_B32_ALPHA, SAVE_SCHEMA_V3_MAGIC, SAVE_SCHEMA_V4_MAGIC } from "../src/config/constants.js";
+import {
+  COLS,
+  ROWS,
+  MAX_CORE_HP,
+  SELL_RATIO,
+  ORBITAL_COOLDOWN,
+  ORBITAL_DELAY,
+  OVERDRIVE_COOLDOWN,
+  OVERDRIVE_DURATION,
+  SAVE_B32_ALPHA,
+  SAVE_SCHEMA_V3_MAGIC,
+  SAVE_SCHEMA_V4_MAGIC,
+  SAVE_SCHEMA_V5_MAGIC
+} from "../src/config/constants.js";
 import { STAGES } from "../src/data/stages.js";
 import { TOWER_DEFS } from "../src/data/towers.js";
 import { ENEMY_DEFS } from "../src/data/enemies.js";
 import { MEDAL_DEFS } from "../src/data/medals.js";
+import { TECH_NODES, TECH_NODE_MAP } from "../src/data/techTree.js";
+import { MUTATOR_DEFS, MUTATOR_MAP } from "../src/data/mutators.js";
 import {
   CHARACTERS,
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
   FINALE_SCENE,
+  ACT3_FINALE_SCENE,
   STAGE_STORIES,
   EVENT_RADIOS,
   LORE_ARCHIVES
@@ -40,18 +56,27 @@ import {
 } from "../src/storage/checkpoint.js";
 import { formatCompactNum } from "../src/core/math.js";
 import { encodeSaveCode, importSaveCode } from "../src/storage/saveCode.js";
-import { buildMapGrid, resetGame } from "../src/systems/mapSystem.js";
-import { getStageWaves, describeWave, startNextWave } from "../src/systems/waveSystem.js";
+import { buildMapGrid, resetGame, applyPreBattleLoadout } from "../src/systems/mapSystem.js";
+import {
+  getStageWaves,
+  describeWave,
+  startNextWave,
+  canCallWaveEarly,
+  getEarlyWaveBonus,
+  getWaveIntel
+} from "../src/systems/waveSystem.js";
 import { damageCrystal } from "../src/systems/crystalSystem.js";
 import { spawnEnemy, damageEnemy, stepEnemies } from "../src/systems/enemySystem.js";
 import { stepWeather } from "../src/systems/weatherSystem.js";
 import {
   canPlaceTower,
   placeTower,
+  getBeaconAuraForTower,
   getTowerStats,
   upgradeTower,
   cycleTargetMode,
   sellTower,
+  getTowerDamageBreakdown,
   getRunTelemetrySummary
 } from "../src/systems/towerSystem.js";
 import { triggerOrbitalStrike, stepOrbitalStrikes } from "../src/systems/combatSystem.js";
@@ -63,10 +88,26 @@ import {
   markDebriefingSeen,
   markEpilogueSeen,
   markFinaleSeen,
+  markAct3FinaleSeen,
   formatStoryLineText,
   getStoryArchiveData
 } from "../src/systems/storySystem.js";
 import { evaluateMedals } from "../src/systems/medalSystem.js";
+import {
+  getTechNodeRank,
+  getSpentTechStars,
+  getAvailableTechStars,
+  isTechSuppressed,
+  getActiveTechEffects,
+  upgradeTechNode,
+  resetTechTree,
+  setTechDisabled
+} from "../src/systems/techSystem.js";
+import {
+  getDailyChallengeSpec,
+  getCombinedMutatorEffects,
+  recordMutatorAndDailyVictory
+} from "../src/systems/mutatorSystem.js";
 import { palette, syncThemePalette, toggleTheme } from "../src/render/palette.js";
 import { addShake } from "../src/core/effects.js";
 import { waveHpMultiplier } from "../src/systems/waveSystem.js";
@@ -74,6 +115,7 @@ import { getTowerNextLevelStats, getTowerSpecPreviewStats, fireTower, specialize
 import { stepProjectiles, triggerOverdrive } from "../src/systems/combatSystem.js";
 import { prepareHiDPICanvas } from "../src/render/canvasUtils.js";
 import { renderMedalEmblem } from "../src/render/medalRenderer.js";
+import { renderEnemyPortrait } from "../src/render/portraitRenderer.js";
 import { renderCharacterAvatar, renderStoryBannerArt } from "../src/render/characterAvatarRenderer.js";
 import { els } from "../src/ui/dom.js";
 import { handleGlobalKeyDown } from "../src/ui/input.js";
@@ -84,9 +126,9 @@ describe("Map & Stage Generation", () => {
     resetGame("stage1");
   });
 
-  it("builds valid collision-free 16x10 grids for all 12 stages with portals on stages 6, 8, 10 & 12", () => {
-    assert.equal(STAGES.length, 12);
-    const portalStages = new Set(["stage6", "stage8", "stage10", "stage12"]);
+  it("builds valid collision-free 16x10 grids for all 16 stages with portals on stages 6, 8, 10, 12, 14 & 16", () => {
+    assert.equal(STAGES.length, 16);
+    const portalStages = new Set(["stage6", "stage8", "stage10", "stage12", "stage14", "stage16"]);
     for (const stage of STAGES) {
       const built = buildMapGrid(stage);
       assert.equal(built.grid.length, ROWS);
@@ -272,7 +314,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     resetGame("stage1");
   });
 
-  it("validates integrity of all scripts, speakers, event radios, and 14 lore archives", () => {
+  it("validates integrity of all scripts, speakers, event radios, and 18 lore archives", () => {
     const validSpeakers = new Set(Object.keys(CHARACTERS));
     const checkScene = (scene, label) => {
       assert.ok(scene && scene.id && scene.title && Array.isArray(scene.lines) && scene.lines.length >= 2, label);
@@ -285,6 +327,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     checkScene(PROLOGUE_SCENE, "prologue");
     checkScene(EPILOGUE_SCENE, "epilogue");
     checkScene(FINALE_SCENE, "finale");
+    checkScene(ACT3_FINALE_SCENE, "act3_finale");
     for (const s of STAGES) {
       const st = STAGE_STORIES[s.id];
       assert.ok(st, `missing story for ${s.id}`);
@@ -305,7 +348,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     assert.ok(validSpeakers.has(EVENT_RADIOS.weather.voidstorm.speaker));
     assert.ok(validSpeakers.has(EVENT_RADIOS.goldenCrystal.speaker));
     assert.ok(validSpeakers.has(EVENT_RADIOS.coreLow.speaker));
-    assert.equal(LORE_ARCHIVES.length, 14);
+    assert.equal(LORE_ARCHIVES.length, 18);
     for (const item of LORE_ARCHIVES) {
       assert.ok(item.id && item.code && item.title && item.paragraphs.length >= 1);
     }
@@ -313,7 +356,7 @@ describe("Story & Lore Progression + Radio Triggers", () => {
 
   it("unlocks lore archives from prologue, stage clears, and star thresholds", () => {
     assert.equal(getUnlockedStoryCount(), 0);
-    assert.equal(getTotalStoryCount(), 29);
+    assert.equal(getTotalStoryCount(), 38);
 
     markPrologueSeen();
     assert.equal(saveData.story.unlockedLore.lore_protocol, true);
@@ -339,8 +382,8 @@ describe("Story & Lore Progression + Radio Triggers", () => {
     assert.equal(formatStoryLineText("星级:{totalStars}/击杀:{totalKills}"), "星级:17/击杀:17");
 
     const archive = getStoryArchiveData();
-    assert.equal(archive.theaterItems.length, 15);
-    assert.equal(archive.loreItems.length, 14);
+    assert.equal(archive.theaterItems.length, 20);
+    assert.equal(archive.loreItems.length, 18);
   });
 
   it("fires real-time radio hooks for waves, first enemy, weather, golden crystal, and low core with anti-spam", () => {
@@ -436,8 +479,9 @@ describe("Prefix-Free Encrypted Save Code Round-Trip & Merge", () => {
     assert.equal(importSaveCode("BP2-Q7W2E9R4T5Y8U3P6").ok, false);
 
     // Rejects tampered payload
-    const lastChar = code[code.length - 1];
-    const badCode = code.slice(0, -1) + (lastChar === "Q" ? "7" : "Q");
+    const midIdx = Math.floor(code.length / 2);
+    const midChar = code[midIdx];
+    const badCode = code.slice(0, midIdx) + (midChar === "Q" ? "N" : "Q") + code.slice(midIdx + 1);
     assert.equal(importSaveCode(badCode).ok, false);
 
     // Merge into partial local save (keeps higher stats & ORs story/lore flags)
@@ -589,9 +633,8 @@ describe("Bug Fixes, Balance, HiDPI & Modal Isolation", () => {
     assert.equal(shredTarget.shredAmount, 0);
   });
 
-  it("ensures mid-boss wave EHP exceeds preceding normal wave on stages 2 through 12", () => {
-    for (const s of STAGES) {
-      if (s.index < 1) continue;
+  it("ensures mid-boss wave EHP exceeds preceding normal wave on stages 2 through 16 (including Overlord)", () => {
+    for (const s of STAGES.slice(1)) {
       state.stageIndex = s.index;
       state.totalWaves = s.waves;
       const waves = getStageWaves(s.index, s.waves);
@@ -1033,10 +1076,12 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
     assert.equal(saveData.medals.medal_all_stars, true);
     assert.equal(saveData.medals.medal_rift_conqueror, true);
     assert.equal(saveData.medals.medal_supreme_marshal, true);
+    assert.equal(saveData.medals.medal_abyss_breaker, true);
+    assert.equal(saveData.medals.medal_eternal_marshal, true);
     assert.equal(saveData.medals.medal_codex_hunter, true);
     assert.equal(saveData.medals.medal_slayer_500, true);
-    assert.equal(getTotalMedalCount(), 14);
-    assert.ok(getUnlockedMedalCount() >= 8);
+    assert.equal(getTotalMedalCount(), 18);
+    assert.ok(getUnlockedMedalCount() >= 10);
   });
 
   it("imports legacy 0xB3 save codes with implied medals and round-trips 0xB4 endless waves & challenge medals", () => {
@@ -1075,7 +1120,7 @@ describe("Phase 3: Endless Wave Records, Tactical Medals & SaveCode v4 Backward 
     assert.equal(resV4.maxEndlessWave, 24);
   });
 
-  it("renders all 14 HiDPI medal emblems cleanly in both locked and unlocked states", () => {
+  it("renders all 18 HiDPI medal emblems cleanly in both locked and unlocked states", () => {
     const prevWindow = globalThis.window;
     globalThis.window = { devicePixelRatio: 2 };
     try {
@@ -1243,10 +1288,10 @@ describe("Phase 4: Act II Rift Expedition, Prism Tower, New Enemies & SaveCode v
   });
 
   it("round-trips 0xB5 save codes across all 12 stages, 10 enemies, 14 lore items, 14 medals, and finaleSeen", () => {
-    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    saveData.stars = Object.fromEntries(STAGES.slice(0, 12).map((s) => [s.id, 3]));
     saveData.bestScore = { stage1: 4200, stage9: 18500, stage12: 39200 };
     saveData.endlessBestWave = { stage10: 27, stage12: 34 };
-    saveData.seenEnemies = Object.fromEntries(Object.keys(ENEMY_DEFS).map((id) => [id, true]));
+    saveData.seenEnemies = Object.fromEntries(Object.keys(ENEMY_DEFS).slice(0, 10).map((id) => [id, true]));
     saveData.enemyKills = { scout: 600, phantom: 44, harbinger: 19, titan: 15 };
     saveData.medals = { medal_rift_conqueror: true, medal_supreme_marshal: true, medal_minimalist: true };
     saveData.story = {
@@ -1258,7 +1303,7 @@ describe("Phase 4: Act II Rift Expedition, Prism Tower, New Enemies & SaveCode v
       unlockedLore: { lore_prism_tech: true, lore_eternal_bastion: true }
     };
 
-    const code = encodeSaveCode();
+    const code = encodeSaveCode({ schemaMagic: SAVE_SCHEMA_V5_MAGIC });
     clearSaveData();
     const res = importSaveCode(code);
     assert.equal(res.ok, true);
@@ -1490,3 +1535,711 @@ describe("Phase 5: Mid-Run Checkpoint Autosave, Smart Frontier Boot & Damage/MVP
   });
 });
 
+describe("Phase 6: Act III Stages, Beacon Support Tower & Abyssal Overlord", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage13");
+    state.gold = 20000;
+    registerUiHooks({
+      onRadio: () => {},
+      onToast: () => {},
+      onUiUpdate: () => {},
+      onCodexRefresh: () => {},
+      onEndOverlay: () => {},
+      onResetDom: () => {},
+      onRender: () => {}
+    });
+  });
+
+  it("applies Beacon passive aura non-stacking dmg/rate buffs and Spec A range + blizzard freeze immunity", () => {
+    resetGame("stage5");
+    state.gold = 20000;
+
+    const vulcan = placeTower("vulcan", 1, 0);
+    const beacon1 = placeTower("beacon", 0, 0);
+    assert.ok(vulcan && beacon1);
+
+    // Lv.1 Beacon aura: +10% dmg, -10% rate
+    const vBase = TOWER_DEFS.vulcan.levels[0];
+    let vStats = getTowerStats(vulcan);
+    assert.equal(vStats.auraBuffed, true);
+    assert.equal(vStats.dmg, Math.round(vBase.dmg * 1.10));
+    assert.equal(vStats.rate, +(vBase.rate * (1 - 0.10)).toFixed(3));
+
+    // Duplicate Lv.1 Beacon within auraRange must NOT stack
+    const beacon2 = placeTower("beacon", 2, 0);
+    assert.ok(beacon2);
+    const aura = getBeaconAuraForTower(vulcan);
+    assert.equal(aura.dmgBonus, 0.10);
+    assert.equal(aura.rateBonus, 0.10);
+    vStats = getTowerStats(vulcan);
+    assert.equal(vStats.dmg, Math.round(vBase.dmg * 1.10));
+    assert.equal(vStats.rate, +(vBase.rate * (1 - 0.10)).toFixed(3));
+
+    // Upgrade beacon1 to Lv.3 + Spec A (beacon_command): +26% dmg, -22% rate, +12% range, freeze immune
+    assert.equal(upgradeTower(beacon1.id), true);
+    assert.equal(upgradeTower(beacon1.id), true);
+    assert.equal(specializeTower(beacon1.id, "a"), true);
+
+    // Activate blizzard on stage5 -> both vulcan (covered by aura) and beacon1 (spec A) ignore 1.15x slowdown
+    state.weatherActive = true;
+    const cmdStats = getTowerStats(vulcan);
+    assert.equal(cmdStats.dmg, Math.round(vBase.dmg * (1 + 0.26)));
+    assert.equal(cmdStats.range, Math.round(vBase.range * (1 + 0.12)));
+    assert.equal(cmdStats.rate, +(vBase.rate * (1 - 0.22)).toFixed(3));
+
+    const b1Stats = getTowerStats(beacon1);
+    // beacon2 (Lv.1) gives beacon1 -10% rate, and beacon1 Spec A is immune to blizzard 1.15x slowdown
+    assert.equal(b1Stats.rate, +(TOWER_DEFS.beacon.specs.a.rate * (1 - 0.10)).toFixed(3));
+  });
+
+  it("fires Beacon active pulse to strip stealth, amplify tower/orbital damage via markPct, and apply Spec B shield strip + slow", () => {
+    const beacon = placeTower("beacon", 0, 0);
+    const vulcan = placeTower("vulcan", 1, 0);
+    assert.ok(beacon && vulcan);
+
+    const ph = spawnEnemy("phantom", 0, 1, { segIndex: 0, x: beacon.x + 60, y: beacon.y, progress: 10 });
+    ph.hp = 5000;
+    ph.maxHp = 5000;
+    ph.shield = 0;
+    ph.maxShield = 0;
+    ph.phaseTimer = 1.5;
+    ph.exposeTimer = 0;
+
+    fireTower(beacon, ph, getTowerStats(beacon));
+    assert.equal(ph.phaseTimer, 0);
+    assert.ok(ph.exposeTimer >= 3.0);
+    assert.ok(ph.markTimer >= 3.5);
+    assert.equal(ph.markPct, 0.15);
+
+    // Subsequent tower damage amplified by +15%
+    const hpAfterPulse = ph.hp;
+    const towerHit = damageEnemy(ph, 100, 1.0, vulcan);
+    assert.ok(Math.abs(towerHit - 115) < 0.01, `expected marked tower hit 115, got ${towerHit}`);
+    assert.ok(Math.abs((hpAfterPulse - ph.hp) - 115) < 0.01);
+
+    // Subsequent orbital damage amplified by +15%
+    ph.hp = 5000;
+    state.wave = 1;
+    triggerOrbitalStrike(ph.x, ph.y);
+    stepOrbitalStrikes(ORBITAL_DELAY + 0.1);
+    const expectedOrbital = (180 + 1 * 28) * 1.15;
+    assert.ok(Math.abs((5000 - ph.hp) - expectedOrbital) < 0.01, `expected marked orbital dmg ${expectedOrbital}, got ${5000 - ph.hp}`);
+
+    // Spec B: beacon_breaker strips 140 shield, applies 35% mark, and slows enemies
+    assert.equal(upgradeTower(beacon.id), true);
+    assert.equal(upgradeTower(beacon.id), true);
+    assert.equal(specializeTower(beacon.id, "b"), true);
+
+    const sh = spawnEnemy("shielder", 0, 1, { segIndex: 0, x: beacon.x + 70, y: beacon.y, progress: 5 });
+    sh.shield = 500;
+    sh.maxShield = 500;
+    sh.hp = 1000;
+    fireTower(beacon, sh, getTowerStats(beacon));
+    // 140 shieldStrip + (76 * 2.2) shield damage from true damage hit = 307.2 total shield removed
+    const expectedShieldLost = 140 + TOWER_DEFS.beacon.specs.b.dmg * 2.2;
+    assert.ok(Math.abs((500 - sh.shield) - expectedShieldLost) < 0.01);
+    assert.equal(sh.markPct, 0.35);
+    assert.equal(sh.slowPct, 0.28);
+    assert.ok(sh.slowTimer >= 1.3);
+  });
+
+  it("enforces Overlord slow resistance, shield pulse + phantom summon, ACT3_FINALE_SCENE unlock & HiDPI renders", () => {
+    const ov = spawnEnemy("overlord", 0, 1);
+    assert.ok(ov);
+    ov.slowPct = 0.68;
+    ov.slowTimer = 3.0;
+    ov.overlordTimer = 10; // isolate movement check first
+    const x0 = ov.x;
+    const y0 = ov.y;
+    stepEnemies(0.5);
+    const distMoved = Math.hypot(ov.x - x0, ov.y - y0);
+    const expectedDist = ov.speed * (1 - 0.35) * 0.5;
+    assert.ok(Math.abs(distMoved - expectedDist) < 0.05, `Overlord moved ${distMoved}, expected <=35% slow dist ${expectedDist}`);
+
+    // Singularity shield pulse + rift phantom summon
+    const ally = spawnEnemy("bastion", 0, 1, { segIndex: 0, x: ov.x + 40, y: ov.y, progress: 2 });
+    ally.shield = 0;
+    ally.maxShield = 0;
+    ov.overlordTimer = 0.05;
+    stepEnemies(0.1);
+    assert.ok(ov.overlordTimer > 3.5);
+    assert.ok(ally.shield > 0, "Overlord pulse should grant shield to nearby allies");
+    const summoned = state.enemies.find((e) => e.type === "phantom" && e.reward === 4 && e.maxShield === 0);
+    assert.ok(summoned, "Overlord should summon a rift phantom minion");
+
+    // ACT3_FINALE_SCENE unlock & archive data
+    assert.equal(ACT3_FINALE_SCENE.sceneArt, "abyss_singularity");
+    markAct3FinaleSeen();
+    assert.equal(saveData.story.act3FinaleSeen, true);
+    const archive = getStoryArchiveData();
+    const act3Entry = archive.theaterItems.find((item) => item.key === "act3_finale");
+    assert.ok(act3Entry && act3Entry.unlocked === true);
+    assert.ok(getUnlockedStoryCount() >= 1);
+
+    // Headless HiDPI render of abyss_singularity banner & overlord portrait
+    const prevWindow = globalThis.window;
+    globalThis.window = { devicePixelRatio: 2 };
+    try {
+      const grad = { addColorStop() {} };
+      const noop = () => {};
+      const ctx = {
+        setTransform: noop, clearRect: noop, save: noop, restore: noop, translate: noop, scale: noop,
+        fillRect: noop, strokeRect: noop, beginPath: noop, moveTo: noop, lineTo: noop, closePath: noop,
+        arc: noop, ellipse: noop, fill: noop, stroke: noop, fillText: noop, setLineDash: noop,
+        createLinearGradient: () => grad, createRadialGradient: () => grad
+      };
+      const banner = { width: 560, height: 116, dataset: {}, getContext: () => ctx };
+      renderStoryBannerArt(banner, "abyss_singularity", null);
+      assert.equal(banner.width, 1120);
+      assert.equal(banner.height, 232);
+
+      const portrait = { width: 64, height: 64, dataset: {}, getContext: () => ctx };
+      renderEnemyPortrait(portrait, "overlord", false);
+      renderEnemyPortrait(portrait, "overlord", true);
+      assert.equal(portrait.width, 128);
+      assert.equal(portrait.height, 128);
+    } finally {
+      if (prevWindow === undefined) delete globalThis.window;
+      else globalThis.window = prevWindow;
+    }
+  });
+});
+
+describe("Phase 6: Commander Tech Tree & Core Energy Shield", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage1");
+    registerUiHooks({
+      onRadio: () => {},
+      onToast: () => {},
+      onUiUpdate: () => {},
+      onCodexRefresh: () => {},
+      onEndOverlay: () => {},
+      onResetDom: () => {},
+      onRender: () => {}
+    });
+  });
+
+  it("tracks star budget math, upgradeTechNode, resetTechTree, and purist setTechDisabled suppression", () => {
+    assert.equal(getTotalStars(), 0);
+    assert.equal(getSpentTechStars(), 0);
+    assert.equal(getAvailableTechStars(), 0);
+    assert.equal(upgradeTechNode("supply_drop").ok, false);
+
+    saveData.stars = { stage1: 3, stage2: 3 };
+    assert.equal(getTotalStars(), 6);
+    assert.equal(getAvailableTechStars(), 6);
+
+    const r1 = upgradeTechNode("supply_drop");
+    assert.equal(r1.ok, true);
+    assert.equal(r1.rank, 1);
+    assert.equal(getSpentTechStars(), 1);
+    assert.equal(getAvailableTechStars(), 5);
+
+    assert.equal(upgradeTechNode("supply_drop").ok, true); // cost 2 -> spent 3
+    assert.equal(upgradeTechNode("supply_drop").ok, true); // cost 2 -> spent 5
+    assert.equal(getTechNodeRank("supply_drop"), 3);
+    assert.equal(getSpentTechStars(), 5);
+    assert.equal(getAvailableTechStars(), 1);
+    assert.equal(upgradeTechNode("supply_drop").ok, false); // rank 4 costs 3 > 1
+
+    setTechDisabled(true);
+    assert.equal(isTechSuppressed(), true);
+    assert.equal(getActiveTechEffects().startGoldBonus, 0);
+
+    setTechDisabled(false);
+    assert.equal(isTechSuppressed(), false);
+    assert.equal(getActiveTechEffects().startGoldBonus, 90);
+
+    resetTechTree();
+    for (const node of TECH_NODES) {
+      assert.equal(getTechNodeRank(node.id), 0);
+    }
+    assert.equal(getSpentTechStars(), 0);
+    assert.equal(getAvailableTechStars(), 6);
+  });
+
+  it("applies supply_drop and aegis_core in applyPreBattleLoadout and absorbs breaches without losing 3-star rating", () => {
+    saveData.stars = { stage1: 3, stage2: 3, stage3: 3, stage4: 3 }; // 12 stars
+    assert.equal(upgradeTechNode("supply_drop").ok, true);
+    assert.equal(upgradeTechNode("supply_drop").ok, true); // rank 2 -> +55 gold (3 stars)
+    assert.equal(upgradeTechNode("aegis_core").ok, true);
+    assert.equal(upgradeTechNode("aegis_core").ok, true); // rank 2 -> +4 coreShield (3 stars)
+
+    resetGame("stage1");
+    assert.equal(state.gold, 260 + 55);
+    assert.equal(state.coreShield, 4);
+    assert.equal(state.maxCoreShield, 4);
+    assert.equal(state.coreHp, MAX_CORE_HP);
+
+    // Core breach absorbed fully by coreShield
+    const pts = state.pathsPx[0];
+    spawnEnemy("bastion", 0, 1, {
+      segIndex: pts.length - 2,
+      x: pts[pts.length - 1].x - 1,
+      y: pts[pts.length - 1].y,
+      progress: 500
+    });
+    assert.equal(stepEnemies(0.1), false);
+    assert.equal(state.coreShield, 2);
+    assert.equal(state.coreHp, MAX_CORE_HP);
+
+    // Clearing campaign with full coreHp after shield absorbed breach preserves 3★
+    saveData.stars.stage1 = 0;
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+    assert.equal(saveData.stars.stage1, 3);
+
+    // Overflow breach damage spills into coreHp once coreShield hits 0
+    state.gameOver = false;
+    state.victoryShown = false;
+    state.coreShield = 2;
+    state.coreHp = 20;
+    spawnEnemy("titan", 0, 1, {
+      segIndex: pts.length - 2,
+      x: pts[pts.length - 1].x - 1,
+      y: pts[pts.length - 1].y,
+      progress: 500
+    });
+    stepEnemies(0.1);
+    assert.equal(state.coreShield, 0);
+    assert.equal(state.coreHp, 17);
+  });
+
+  it("applies orbital_calibration, overdrive_capacitor, crystal_refinery, and tactical_engineering tech effects", () => {
+    saveData.stars = Object.fromEntries(STAGES.slice(0, 11).map((s) => [s.id, 3])); // 33 stars
+    for (const id of ["orbital_calibration", "overdrive_capacitor", "crystal_refinery", "tactical_engineering"]) {
+      for (let r = 0; r < 4; r++) {
+        assert.equal(upgradeTechNode(id).ok, true, `${id} rank ${r + 1}`);
+      }
+    }
+
+    resetGame("stage1");
+    state.gold = 5000;
+
+    // 1. Orbital calibration rank 4 (+65% dmg, -6.0s cd)
+    assert.equal(triggerOrbitalStrike(200, 200), true);
+    assert.equal(state.orbitalCd, ORBITAL_COOLDOWN - 6.0);
+    assert.equal(state.orbitalStrikes[0].dmg, Math.round((180 + 1 * 28) * 1.65));
+
+    // 2. Overdrive capacitor rank 4 (+3.0s duration, -6.0s cd)
+    assert.equal(triggerOverdrive(), true);
+    assert.equal(state.overdriveTimer, OVERDRIVE_DURATION + 3.0);
+    assert.equal(state.overdriveCd, OVERDRIVE_COOLDOWN - 6.0);
+
+    // 3. Crystal refinery rank 4 (+85% crystal dmg & gold yield)
+    const crystal = state.crystals[0];
+    const startCryHp = crystal.hp;
+    const goldBeforeCry = state.gold;
+    damageCrystal(crystal, 100, null);
+    assert.equal(startCryHp - crystal.hp, Math.round(100 * 1.85));
+    damageCrystal(crystal, 99999, null);
+    assert.equal(state.gold, goldBeforeCry + Math.round(crystal.reward * 1.85));
+
+    // 4. Tactical engineering rank 4 (+16% boost pad dmg, +13% sell refund = 88%)
+    const boosted = placeTower("vulcan", 6, 5);
+    assert.ok(boosted && boosted.boosted);
+    assert.equal(getTowerStats(boosted).dmg, Math.round(TOWER_DEFS.vulcan.levels[0].dmg * (1.25 + 0.16)));
+    const refund = sellTower(boosted.id);
+    assert.equal(refund, Math.round(boosted.invested * (SELL_RATIO + 0.13)));
+  });
+});
+
+describe("Phase 6: Tactical Mutators & Deterministic Daily Raid", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage1");
+    registerUiHooks({
+      onRadio: () => {},
+      onToast: () => {},
+      onUiUpdate: () => {},
+      onCodexRefresh: () => {},
+      onEndOverlay: () => {},
+      onResetDom: () => {},
+      onRender: () => {}
+    });
+  });
+
+  it("generates deterministic Daily Raid specs and suppresses Tech Tree during Daily Raid runs", () => {
+    const spec1 = getDailyChallengeSpec("2026-12-28");
+    const spec2 = getDailyChallengeSpec("2026-12-28");
+    assert.deepEqual(spec1, spec2);
+    assert.equal(spec1.dateKey, "2026-12-28");
+    assert.equal(spec1.mutatorIds.length, 2);
+    assert.notEqual(spec1.mutatorIds[0], spec1.mutatorIds[1]);
+    assert.ok(STAGES.slice(3).some((s) => s.id === spec1.stageId));
+    assert.ok(typeof spec1.codename === "string" && spec1.codename.length > 0);
+
+    const m1 = MUTATOR_MAP[spec1.mutatorIds[0]];
+    const m2 = MUTATOR_MAP[spec1.mutatorIds[1]];
+    assert.equal(spec1.scoreMult, +(1 + m1.scoreBonus + m2.scoreBonus + 0.20).toFixed(2));
+
+    // Tech Tree must be suppressed in Daily Raid even if unlocked & enabled
+    saveData.stars = { stage1: 3, stage2: 3, stage3: 3 };
+    upgradeTechNode("supply_drop");
+    assert.equal(isTechSuppressed(), false);
+
+    resetGame(spec1.stageId, { dailyKey: spec1.dateKey, mutators: spec1.mutatorIds });
+    assert.equal(isTechSuppressed(), true);
+    assert.equal(getActiveTechEffects().startGoldBonus, 0);
+  });
+
+  it("applies all 6 mutators' exact stat, economy, cooldown, coreHpCap, and scoreMult modifiers", () => {
+    // Prepare aegis_core rank 4 (+8 shield) to verify fragile_core coreShieldMult: 0.5
+    saveData.stars = { stage1: 3, stage2: 3, stage3: 3 };
+    for (let i = 0; i < 4; i++) upgradeTechNode("aegis_core");
+
+    // 1. ironclad: +20% HP, +6 armor, +20% score
+    resetGame("stage1", { mutators: ["ironclad"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.20);
+    const ironE = spawnEnemy("walker", 0, 1);
+    assert.equal(ironE.maxHp, Math.round(ENEMY_DEFS.walker.hp * 1.20));
+    assert.equal(ironE.armor, ENEMY_DEFS.walker.armor + 6);
+
+    // 2. blitz: +20% speed, -15% spawn gap, +20% score
+    resetGame("stage1", { mutators: ["blitz"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.20);
+    const blitzE = spawnEnemy("scout", 0, 1);
+    assert.equal(blitzE.speed, ENEMY_DEFS.scout.speed * 1.20);
+    startNextWave(false);
+    assert.equal(state.spawnQueue[0].delay, +(0.72 * 0.85).toFixed(3));
+
+    // 3. austerity: -25% start gold, -15% kill gold, +25% score
+    resetGame("stage1", { mutators: ["austerity"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.25);
+    assert.equal(state.gold, Math.round(STAGES[0].startGold * 0.75));
+    const austE = spawnEnemy("walker", 0, 1);
+    assert.equal(austE.reward, Math.max(1, Math.round(ENEMY_DEFS.walker.reward * 0.85)));
+
+    // 4. phase_surge: +25% maxHp as shield, +20% score
+    resetGame("stage1", { mutators: ["phase_surge"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.20);
+    const surgeE = spawnEnemy("scout", 0, 1);
+    assert.equal(surgeE.maxShield, Math.round(surgeE.maxHp * 0.25));
+
+    // 5. emp_interference: +45% skill cooldowns, +15% score
+    resetGame("stage1", { mutators: ["emp_interference"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.15);
+    triggerOrbitalStrike(200, 200);
+    assert.equal(state.orbitalCd, +(ORBITAL_COOLDOWN * 1.45).toFixed(2));
+    triggerOverdrive();
+    assert.equal(state.overdriveCd, +(OVERDRIVE_COOLDOWN * 1.45).toFixed(2));
+
+    // 6. fragile_core: coreHpCap = 10, coreShield halved, +30% score
+    resetGame("stage1", { mutators: ["fragile_core"] });
+    assert.equal(getCombinedMutatorEffects().scoreMult, 1.30);
+    assert.equal(state.maxCoreHp, 10);
+    assert.equal(state.coreHp, 10);
+    assert.equal(state.maxCoreShield, 4);
+    assert.equal(state.coreShield, 4);
+
+    // Combined mutators + Daily bonus (+20%)
+    const combined = getCombinedMutatorEffects(["ironclad", "fragile_core"], true);
+    assert.equal(combined.scoreMult, 1.70);
+  });
+
+  it("records Daily Raid clears/best score and unlocks medal_daily_vanguard and medal_contract_victor", () => {
+    const spec = getDailyChallengeSpec("2026-12-28");
+    resetGame(spec.stageId, { dailyKey: spec.dateKey, mutators: [] });
+    state.score = 15400;
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+
+    assert.equal(saveData.dailyClears, 1);
+    assert.equal(saveData.lastDailyClearKey, "2026-12-28");
+    assert.ok(saveData.dailyBestScore >= 15400);
+    assert.equal(saveData.medals.medal_daily_vanguard, true);
+    assert.equal(saveData.contractClears, 0);
+    assert.equal(!!saveData.medals.medal_contract_victor, false);
+
+    // Clearing with >= 2 mutators records contractClears and unlocks medal_contract_victor
+    resetGame("stage1", { mutators: ["ironclad", "blitz"] });
+    state.wave = state.totalWaves;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+
+    assert.equal(saveData.contractClears, 1);
+    assert.equal(saveData.medals.medal_contract_victor, true);
+  });
+});
+
+describe("Phase 6: Battlefield QoL & 0xB6 SaveCode + Checkpoint Round-Trip", () => {
+  beforeEach(() => {
+    clearSaveData();
+    resetGame("stage1");
+    state.gold = 20000;
+    registerUiHooks({
+      onRadio: () => {},
+      onToast: () => {},
+      onUiUpdate: () => {},
+      onCodexRefresh: () => {},
+      onEndOverlay: () => {},
+      onResetDom: () => {},
+      onRender: () => {}
+    });
+  });
+
+  it("governs canCallWaveEarly, dynamic getEarlyWaveBonus, and mutator-scaled getWaveIntel", () => {
+    assert.equal(canCallWaveEarly(), false);
+
+    startNextWave(false);
+    assert.equal(canCallWaveEarly(), false); // spawnQueue still has enemies
+    state.spawnQueue = [];
+    assert.equal(canCallWaveEarly(), true);
+
+    assert.equal(getEarlyWaveBonus(), 27); // 25 + min(55, 0*5 + 1*2)
+    for (let i = 0; i < 4; i++) spawnEnemy("scout", 0, 1);
+    assert.equal(getEarlyWaveBonus(), 47); // 25 + min(55, 4*5 + 2)
+    for (let i = 0; i < 12; i++) spawnEnemy("scout", 0, 1);
+    assert.equal(getEarlyWaveBonus(), 80); // capped at 25 + 55
+
+    // Final campaign wave blocks early wave call; endless mode allows it
+    state.wave = state.totalWaves;
+    state.endless = false;
+    assert.equal(canCallWaveEarly(), false);
+    state.endless = true;
+    assert.equal(canCallWaveEarly(), true);
+
+    // Wave intel masks unseen enemies and scales seen enemies by mutators
+    clearSaveData();
+    resetGame("stage1", { mutators: ["ironclad", "blitz", "phase_surge"] });
+    const masked = getWaveIntel(1);
+    assert.equal(masked[0].known, false);
+    assert.equal(masked[0].name, "未知敌军");
+
+    spawnEnemy("scout", 0, 1); // discovers scout
+    const revealed = getWaveIntel(1);
+    const expectedHp = Math.round(ENEMY_DEFS.scout.hp * waveHpMultiplier(1) * 1.20);
+    assert.equal(revealed[0].known, true);
+    assert.equal(revealed[0].name, ENEMY_DEFS.scout.name);
+    assert.equal(revealed[0].hp, expectedHp);
+    assert.equal(revealed[0].shield, Math.round(expectedHp * 0.25));
+    assert.equal(revealed[0].armor, ENEMY_DEFS.scout.armor + 6);
+    assert.equal(revealed[0].speed, Math.round(ENEMY_DEFS.scout.speed * 1.20));
+  });
+
+  it("ranks active towers, sold towers, and Orbital Strike in getTowerDamageBreakdown", () => {
+    const rail = placeTower("railgun", 0, 0);
+    const vulcan = placeTower("vulcan", 1, 0);
+    const prism = placeTower("prism", 2, 0);
+    rail.totalDmg = 500;
+    rail.kills = 2;
+    vulcan.totalDmg = 900;
+    vulcan.kills = 6;
+    prism.totalDmg = 200;
+    prism.kills = 1;
+    state.runStats.orbitalDmg = 650;
+    state.runStats.totalDmg = 2250;
+
+    sellTower(vulcan.id);
+
+    const breakdown = getTowerDamageBreakdown(5);
+    assert.equal(breakdown.length, 4);
+    assert.equal(breakdown[0].isSold, true);
+    assert.equal(breakdown[0].type, "vulcan");
+    assert.equal(breakdown[0].totalDmg, 900);
+    assert.equal(breakdown[0].kills, 6);
+    assert.equal(breakdown[1].isOrbital, true);
+    assert.equal(breakdown[1].totalDmg, 650);
+    assert.equal(breakdown[2].isSold, false);
+    assert.equal(breakdown[2].type, "railgun");
+    assert.equal(breakdown[2].totalDmg, 500);
+    assert.equal(breakdown[3].type, "prism");
+    assert.equal(breakdown[3].totalDmg, 200);
+  });
+
+  it("round-trips Phase 6 checkpoint fields including 3x speed, coreShield, maxCoreHp, activeMutators, dailyChallengeKey, and soldTowers", () => {
+    resetGame("stage13", { dailyKey: "2026-12-28", mutators: ["fragile_core", "ironclad"] });
+    state.gold = 20000;
+    state.speed = 3;
+    state.coreShield = 3;
+    state.maxCoreShield = 4;
+
+    const soldOne = placeTower("vulcan", 0, 0);
+    soldOne.totalDmg = 1450;
+    soldOne.kills = 8;
+    state.runStats.totalDmg = 1450;
+    sellTower(soldOne.id);
+
+    const keeper = placeTower("beacon", 1, 0);
+    keeper.totalDmg = 320;
+    state.runStats.totalDmg += 320;
+
+    state.wave = 4;
+    state.waveActive = true;
+    state.spawnQueue = [];
+    state.enemies = [];
+    stepSimulation(0.016);
+
+    assert.equal(hasCheckpoint(), true);
+    const saved = loadCheckpoint();
+    resetGame("stage1");
+    assert.equal(restoreCheckpoint(saved), true);
+
+    assert.equal(state.mapId, "stage13");
+    assert.equal(state.speed, 3);
+    assert.equal(state.coreShield, 3);
+    assert.equal(state.maxCoreShield, 4);
+    assert.equal(state.maxCoreHp, 10);
+    assert.equal(state.coreHp, 10);
+    assert.deepEqual(state.activeMutators, ["fragile_core", "ironclad"]);
+    assert.equal(state.dailyChallengeKey, "2026-12-28");
+    assert.equal(state.runStats.soldTowers.length, 1);
+    assert.equal(state.runStats.soldTowers[0].totalDmg, 1450);
+
+    const bd = getTowerDamageBreakdown(5);
+    assert.equal(bd[0].isSold, true);
+    assert.equal(bd[0].totalDmg, 1450);
+  });
+
+  it("round-trips 0xB6 save codes across 16 stages (48 stars), 11 enemies, 18 lore, 18 medals, tech tree, daily/contract stats & clamps star budgets", () => {
+    saveData.stars = Object.fromEntries(STAGES.map((s) => [s.id, 3]));
+    saveData.bestScore = { stage1: 4200, stage16: 88000 };
+    saveData.endlessBestWave = { stage16: 42 };
+    saveData.seenEnemies = Object.fromEntries(Object.keys(ENEMY_DEFS).map((id) => [id, true]));
+    saveData.enemyKills = { scout: 600, titan: 15, overlord: 7 };
+    saveData.medals = Object.fromEntries(MEDAL_DEFS.map((m) => [m.id, true]));
+    saveData.story = {
+      prologueSeen: true,
+      epilogueSeen: true,
+      finaleSeen: true,
+      act3FinaleSeen: true,
+      seenBriefings: { stage16: true },
+      seenDebriefings: { stage16: true },
+      unlockedLore: Object.fromEntries(LORE_ARCHIVES.map((l) => [l.id, true]))
+    };
+    saveData.tech = {
+      supply_drop: 4,
+      aegis_core: 3,
+      orbital_calibration: 2,
+      overdrive_capacitor: 1,
+      crystal_refinery: 2,
+      tactical_engineering: 4
+    };
+    saveData.techDisabled = true;
+    saveData.dailyClears = 5;
+    saveData.dailyBestScore = 54321;
+    saveData.contractClears = 3;
+
+    const code = encodeSaveCode();
+    clearSaveData();
+    const res = importSaveCode(code);
+    assert.equal(res.ok, true);
+    assert.equal(getTotalStars(), 48);
+    assert.equal(saveData.stars.stage16, 3);
+    assert.equal(saveData.bestScore.stage16, 88000);
+    assert.equal(saveData.endlessBestWave.stage16, 42);
+    assert.equal(saveData.seenEnemies.overlord, true);
+    assert.equal(saveData.enemyKills.overlord, 7);
+    assert.equal(saveData.story.act3FinaleSeen, true);
+    assert.equal(saveData.story.seenBriefings.stage16, true);
+    assert.equal(saveData.story.seenDebriefings.stage16, true);
+    assert.equal(saveData.story.unlockedLore.lore_eternal_dawn, true);
+    assert.equal(getUnlockedMedalCount(), 18);
+    assert.equal(saveData.medals.medal_abyss_breaker, true);
+    assert.equal(saveData.medals.medal_eternal_marshal, true);
+    assert.equal(saveData.medals.medal_contract_victor, true);
+    assert.equal(saveData.medals.medal_daily_vanguard, true);
+    assert.equal(getTechNodeRank("supply_drop"), 4);
+    assert.equal(getTechNodeRank("aegis_core"), 3);
+    assert.equal(getTechNodeRank("orbital_calibration"), 2);
+    assert.equal(getTechNodeRank("overdrive_capacitor"), 1);
+    assert.equal(getTechNodeRank("crystal_refinery"), 2);
+    assert.equal(getTechNodeRank("tactical_engineering"), 4);
+    assert.equal(saveData.techDisabled, true);
+    assert.equal(saveData.dailyClears, 5);
+    assert.equal(saveData.dailyBestScore, 54321);
+    assert.equal(saveData.contractClears, 3);
+
+    // Star-budget clamping on import: 3 stars cannot fund rank-4 nodes (cost 8 each)
+    clearSaveData();
+    saveData.stars = { stage1: 3 };
+    saveData.tech = { supply_drop: 4, aegis_core: 4 };
+    const overBudgetCode = encodeSaveCode();
+
+    clearSaveData();
+    const clampedRes = importSaveCode(overBudgetCode);
+    assert.equal(clampedRes.ok, true);
+    assert.equal(getTotalStars(), 3);
+    assert.equal(getSpentTechStars(), 3);
+    assert.equal(getTechNodeRank("supply_drop"), 2);
+    assert.equal(getTechNodeRank("aegis_core"), 0);
+  });
+
+  it("handles Phase 6 hotkeys (7, v, n, Escape) and isolates them while Codex modal is open (t closes)", () => {
+    const makeMockModal = (initiallyHidden) => {
+      const classes = new Set(initiallyHidden ? ["hidden"] : []);
+      return {
+        classList: {
+          contains: (c) => classes.has(c),
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c)
+        }
+      };
+    };
+
+    const prevCodex = els.codexModal;
+    const prevStage = els.stageModal;
+    const prevStory = els.storyModal;
+    const prevEnd = els.endOverlay;
+
+    try {
+      els.codexModal = makeMockModal(true);
+      els.stageModal = makeMockModal(true);
+      els.storyModal = makeMockModal(true);
+      els.endOverlay = makeMockModal(true);
+
+      state.selectedEnemyId = 999;
+      state.waveIntelOpen = true;
+      state.speed = 1;
+
+      handleGlobalKeyDown({ key: "7", preventDefault() {} });
+      assert.equal(state.selectedBuild, "beacon");
+      assert.equal(state.selectedEnemyId, null);
+
+      handleGlobalKeyDown({ key: "v", preventDefault() {} });
+      assert.equal(state.speed, 2);
+      handleGlobalKeyDown({ key: "v", preventDefault() {} });
+      assert.equal(state.speed, 3);
+      handleGlobalKeyDown({ key: "v", preventDefault() {} });
+      assert.equal(state.speed, 1);
+
+      assert.equal(state.wave, 0);
+      assert.equal(state.waveActive, false);
+      handleGlobalKeyDown({ key: "n", preventDefault() {} });
+      assert.equal(state.wave, 1);
+      assert.equal(state.waveActive, true);
+
+      state.selectedEnemyId = 42;
+      state.waveIntelOpen = true;
+      handleGlobalKeyDown({ key: "Escape", preventDefault() {} });
+      assert.equal(state.selectedBuild, null);
+      assert.equal(state.selectedEnemyId, null);
+      assert.equal(state.waveIntelOpen, false);
+
+      // Modal isolation while Codex modal is open
+      els.codexModal.classList.remove("hidden");
+      handleGlobalKeyDown({ key: "7", preventDefault() {} });
+      handleGlobalKeyDown({ key: "v", preventDefault() {} });
+      assert.equal(state.selectedBuild, null);
+      assert.equal(state.speed, 1);
+
+      handleGlobalKeyDown({ key: "t", preventDefault() {} });
+      assert.equal(els.codexModal.classList.contains("hidden"), true);
+    } finally {
+      els.codexModal = prevCodex;
+      els.stageModal = prevStage;
+      els.storyModal = prevStory;
+      els.endOverlay = prevEnd;
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { STORY_TYPE_MS } from "../config/constants.js";
 import { MAPS } from "../data/stages.js";
-import { CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, FINALE_SCENE, STAGE_STORIES } from "../data/story.js";
+import { CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, FINALE_SCENE, ACT3_FINALE_SCENE, STAGE_STORIES } from "../data/story.js";
 import { state } from "../core/state.js";
 import { sound } from "../audio/SoundEngine.js";
 import { ensureStorySaveShape } from "../storage/saveManager.js";
@@ -10,6 +10,7 @@ import {
   markDebriefingSeen,
   markEpilogueSeen,
   markFinaleSeen,
+  markAct3FinaleSeen,
   formatStoryLineText
 } from "../systems/storySystem.js";
 import { renderCharacterAvatar, renderStoryBannerArt } from "../render/characterAvatarRenderer.js";
@@ -41,6 +42,7 @@ function markSceneRead(scene) {
   if (scene.id === "prologue") markPrologueSeen();
   else if (scene.id === "epilogue") markEpilogueSeen();
   else if (scene.id === "finale") markFinaleSeen();
+  else if (scene.id === "act3_finale") markAct3FinaleSeen();
   else if (scene.id && scene.id.startsWith("briefing_")) markBriefingSeen(scene.stageId);
   else if (scene.id && scene.id.startsWith("debriefing_")) markDebriefingSeen(scene.stageId);
 }
@@ -113,7 +115,7 @@ function startNextScene() {
     const stageDef = currentScene.stageId ? MAPS[currentScene.stageId] : null;
     renderStoryBannerArt(els.storyBannerCanvas, currentScene.sceneArt, stageDef);
   }
-  if (currentScene.id === "epilogue" || currentScene.id === "finale") {
+  if (currentScene.id === "epilogue" || currentScene.id === "finale" || currentScene.id === "act3_finale") {
     sound.play("fanfare");
   } else {
     sound.play("radio");
@@ -193,6 +195,9 @@ export function handleStageVictoryStory(mapId, _earnedStars, done) {
   if (mapId === "stage12" && !st.finaleSeen) {
     scenes.push(FINALE_SCENE);
   }
+  if (mapId === "stage16" && !st.act3FinaleSeen) {
+    scenes.push(ACT3_FINALE_SCENE);
+  }
   if (scenes.length === 0) {
     if (typeof done === "function") done();
     return false;
@@ -217,6 +222,7 @@ export function replayStoryByKey(key, subType = "briefing") {
   if (key === "prologue") return playStoryScenes([PROLOGUE_SCENE]);
   if (key === "epilogue") return playStoryScenes([EPILOGUE_SCENE]);
   if (key === "finale") return playStoryScenes([FINALE_SCENE]);
+  if (key === "act3_finale") return playStoryScenes([ACT3_FINALE_SCENE]);
   const story = STAGE_STORIES[key];
   if (!story) return false;
   const scene = subType === "debriefing" ? story.debriefing : story.briefing;

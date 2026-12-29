@@ -9,6 +9,7 @@ import { damageEnemy } from "./enemySystem.js";
 import { damageCrystal } from "./crystalSystem.js";
 import { evaluateMedals } from "./medalSystem.js";
 import { saveCheckpointIfEligible } from "../storage/checkpoint.js";
+import { getActiveTechEffects } from "./techSystem.js";
 
 export function canPlaceTower(gx, gy) {
   if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
@@ -47,7 +48,7 @@ export function placeTower(typeId, gx, gy) {
     totalDmg: 0
   };
   state.towers.push(tower);
-  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null, soldTowers: [] };
   state.runStats.peakTowers = Math.max(state.runStats.peakTowers || 0, state.towers.length);
   state.selectedTowerId = tower.id;
   sound.play("build");
@@ -58,18 +59,60 @@ export function placeTower(typeId, gx, gy) {
   return tower;
 }
 
+export function getBeaconAuraForTower(tower) {
+  let dmgBonus = 0;
+  let rateBonus = 0;
+  let rangeBonus = 0;
+  let freezeImmune = false;
+  const bDef = TOWER_DEFS.beacon;
+  if (!bDef || !Array.isArray(state.towers)) {
+    return { active: false, dmgBonus, rateBonus, rangeBonus, freezeImmune };
+  }
+  for (const b of state.towers) {
+    if (b.type !== "beacon" || b.id === tower.id) continue;
+    const lvlIdx = Math.max(0, Math.min(bDef.levels.length - 1, b.level - 1));
+    const specDef = b.level >= 3 && b.spec && bDef.specs ? bDef.specs[b.spec] : null;
+    const base = specDef ? { ...bDef.levels[lvlIdx], ...specDef } : bDef.levels[lvlIdx];
+    let auraRange = base.auraRange || 0;
+    if (b.boosted && auraRange) auraRange = Math.round(auraRange * 1.15);
+    if (state.overdriveTimer > 0 && auraRange) auraRange = Math.round(auraRange * 1.10);
+    if (auraRange > 0 && distSq(tower.x, tower.y, b.x, b.y) <= auraRange * auraRange) {
+      dmgBonus = Math.max(dmgBonus, base.auraDmg || 0);
+      rateBonus = Math.max(rateBonus, base.auraRate || 0);
+      rangeBonus = Math.max(rangeBonus, base.auraRangeBonus || 0);
+      if (base.auraFreezeImmune) freezeImmune = true;
+    }
+  }
+  return {
+    active: dmgBonus > 0 || rateBonus > 0,
+    dmgBonus,
+    rateBonus,
+    rangeBonus,
+    freezeImmune
+  };
+}
+
 export function getTowerStats(tower, levelOverride = tower.level, specOverride = tower.spec) {
   const def = TOWER_DEFS[tower.type];
   const levels = def.levels;
   const lvlIdx = Math.max(0, Math.min(levels.length - 1, levelOverride - 1));
   const specDef = levelOverride >= 3 && specOverride && def.specs ? def.specs[specOverride] : null;
   const base = specDef ? { ...levels[lvlIdx], ...specDef } : levels[lvlIdx];
+  const tech = getActiveTechEffects();
   let dmg = base.dmg;
   let range = base.range;
   let rate = base.rate;
+  let auraRange = base.auraRange || 0;
   if (tower.boosted) {
-    dmg = Math.round(dmg * 1.25);
+    dmg = Math.round(dmg * (1.25 + (tech.boostExtraDmg || 0)));
     range = Math.round(range * 1.15);
+    if (auraRange) auraRange = Math.round(auraRange * 1.15);
+  }
+  const aura = getBeaconAuraForTower(tower);
+  if (aura.active) {
+    dmg = Math.round(dmg * (1 + aura.dmgBonus));
+    if (aura.rangeBonus > 0) range = Math.round(range * (1 + aura.rangeBonus));
+    rate = +(rate * (1 - aura.rateBonus)).toFixed(3);
   }
   if (state.weatherActive) {
     if (state.weatherType === "blizzard") {
@@ -77,7 +120,7 @@ export function getTowerStats(tower, levelOverride = tower.level, specOverride =
         dmg = Math.round(dmg * 1.30);
         range = Math.round(range * 1.25);
         rate = +(rate * 0.82).toFixed(3);
-      } else if (state.overdriveTimer <= 0) {
+      } else if (state.overdriveTimer <= 0 && !aura.freezeImmune && !(tower.type === "beacon" && specOverride === "a")) {
         rate = +(rate * 1.15).toFixed(3);
       }
     } else if (state.weatherType === "ionstorm") {
@@ -93,9 +136,10 @@ export function getTowerStats(tower, levelOverride = tower.level, specOverride =
   }
   if (state.overdriveTimer > 0) {
     range = Math.round(range * 1.10);
+    if (auraRange) auraRange = Math.round(auraRange * 1.10);
     rate = +(rate * 0.74).toFixed(3);
   }
-  return { ...base, dmg, range, rate };
+  return { ...base, dmg, range, rate, auraRange, auraBuffed: aura.active };
 }
 
 export function getTowerNextLevelStats(tower) {
@@ -166,7 +210,7 @@ export function sellTower(towerId) {
   const idx = state.towers.findIndex((t) => t.id === towerId);
   if (idx === -1) return 0;
   const tower = state.towers[idx];
-  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null, soldTowers: [] };
   if ((tower.totalDmg || 0) > ((state.runStats.soldMvp && state.runStats.soldMvp.totalDmg) || 0)) {
     state.runStats.soldMvp = {
       type: tower.type,
@@ -176,7 +220,21 @@ export function sellTower(towerId) {
       totalDmg: tower.totalDmg || 0
     };
   }
-  const refund = Math.round(tower.invested * SELL_RATIO);
+  if (!Array.isArray(state.runStats.soldTowers)) state.runStats.soldTowers = [];
+  if ((tower.totalDmg || 0) > 0) {
+    state.runStats.soldTowers.push({
+      id: tower.id,
+      type: tower.type,
+      level: tower.level,
+      spec: tower.spec || null,
+      kills: tower.kills || 0,
+      totalDmg: tower.totalDmg || 0
+    });
+    state.runStats.soldTowers.sort((a, b) => (b.totalDmg || 0) - (a.totalDmg || 0));
+    if (state.runStats.soldTowers.length > 8) state.runStats.soldTowers.length = 8;
+  }
+  const tech = getActiveTechEffects();
+  const refund = Math.round(tower.invested * Math.min(0.95, SELL_RATIO + (tech.sellRatioBonus || 0)));
   state.gold += refund;
   state.towers.splice(idx, 1);
   if (state.selectedTowerId === towerId) {
@@ -190,6 +248,71 @@ export function sellTower(towerId) {
   saveCheckpointIfEligible();
   uiHooks.onUiUpdate();
   return refund;
+}
+
+export function getTowerDamageBreakdown(limit = 5) {
+  const entries = [];
+  for (const t of state.towers) {
+    if ((t.totalDmg || 0) <= 0) continue;
+    const def = TOWER_DEFS[t.type];
+    const specShort = t.spec && def?.specs?.[t.spec] ? def.specs[t.spec].short : null;
+    const title = specShort ? `${def.name}·${specShort}` : `${def ? def.name : t.type} Lv.${t.level}`;
+    entries.push({
+      key: `tower_${t.id}`,
+      type: t.type,
+      title,
+      color: def ? def.color : "#38bdf8",
+      dmg: t.totalDmg || 0,
+      kills: t.kills || 0,
+      isSold: false,
+      isOrbital: false
+    });
+  }
+  const soldList = (state.runStats && Array.isArray(state.runStats.soldTowers)) ? state.runStats.soldTowers : [];
+  for (let i = 0; i < soldList.length; i++) {
+    const s = soldList[i];
+    if ((s.totalDmg || 0) <= 0) continue;
+    const def = TOWER_DEFS[s.type];
+    const specShort = s.spec && def?.specs?.[s.spec] ? def.specs[s.spec].short : null;
+    const title = specShort ? `${def.name}·${specShort}` : `${def ? def.name : s.type} Lv.${s.level}`;
+    entries.push({
+      key: `sold_${s.id ?? i}`,
+      type: s.type,
+      title,
+      color: def ? def.color : "#94a3b8",
+      dmg: s.totalDmg || 0,
+      kills: s.kills || 0,
+      isSold: true,
+      isOrbital: false
+    });
+  }
+  const orbitalDmg = state.runStats ? (state.runStats.orbitalDmg || 0) : 0;
+  if (orbitalDmg > 0) {
+    entries.push({
+      key: "orbital",
+      type: "orbital",
+      title: "天基轨道轰炸",
+      color: "#f97316",
+      dmg: orbitalDmg,
+      kills: 0,
+      isSold: false,
+      isOrbital: true
+    });
+  }
+  const sumOfEntries = entries.reduce((sum, e) => sum + e.dmg, 0);
+  const effectiveTotal = Math.max(1, Math.round(state.runStats?.totalDmg || 0), sumOfEntries);
+  entries.sort((a, b) => b.dmg - a.dmg);
+  return entries.slice(0, limit).map((e) => ({
+    key: e.key,
+    type: e.type,
+    title: e.title,
+    color: e.color,
+    totalDmg: Math.round(e.dmg),
+    kills: e.kills,
+    sharePct: Math.min(100, Math.round((e.dmg / effectiveTotal) * 100)),
+    isSold: e.isSold,
+    isOrbital: e.isOrbital
+  }));
 }
 
 export function getRunTelemetrySummary() {
@@ -270,8 +393,8 @@ export function pickTarget(tower, range) {
     if (score > bestScore) { bestScore = score; best = e; }
   }
   if (best) return best;
-  // 3. Auto-target closest crystal if idle during active wave (non-cryo)
-  if (state.waveActive && tower.type !== "cryo" && state.crystals.length > 0) {
+  // 3. Auto-target closest crystal if idle during active wave (non-cryo, non-beacon)
+  if (state.waveActive && tower.type !== "cryo" && tower.type !== "beacon" && state.crystals.length > 0) {
     let bestC = null;
     let bestDSq = rSq;
     for (const c of state.crystals) {
@@ -321,7 +444,8 @@ export function fireTower(tower, target, stats) {
         e.brittlePct = Math.max(e.brittlePct || 0, stats.brittlePct || 0.15);
       }
       if (doFreeze && e.type !== "titan") {
-        e.stunTimer = Math.max(e.stunTimer, stats.freezeStun || 0.22);
+        const fStun = e.type === "overlord" ? Math.min(0.25, stats.freezeStun || 0.22) : (stats.freezeStun || 0.22);
+        e.stunTimer = Math.max(e.stunTimer, fStun);
       }
       damageEnemy(e, stats.dmg, 0.25, tower);
       if (stats.regenBlock && e.maxShield > 0) {
@@ -358,7 +482,8 @@ export function fireTower(tower, target, stats) {
       const hitSet = new Set([target.id]);
       let curDmg = stats.dmg;
       if (stats.stun) {
-        target.stunTimer = Math.max(target.stunTimer, target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
+        const stunDur = target.type === "overlord" ? Math.min(0.25, stats.stun) : target.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun;
+        target.stunTimer = Math.max(target.stunTimer, stunDur);
       }
       damageEnemy(target, curDmg, 1.0, tower);
       if (stats.arcSplash) {
@@ -390,7 +515,8 @@ export function fireTower(tower, target, stats) {
         hitSet.add(nextE.id);
         chainPts.push({ x: nextE.x, y: nextE.y });
         if (stats.stun) {
-          nextE.stunTimer = Math.max(nextE.stunTimer, nextE.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun);
+          const stunDur = nextE.type === "overlord" ? Math.min(0.25, stats.stun) : nextE.type === "titan" ? Math.min(0.3, stats.stun) : stats.stun;
+          nextE.stunTimer = Math.max(nextE.stunTimer, stunDur);
         }
         damageEnemy(nextE, curDmg, 1.0, tower);
         last = nextE;
@@ -484,6 +610,36 @@ export function fireTower(tower, target, stats) {
       }
     }
     addParticles(tx, ty, "#e9d5ff", 4, 80, 2.0);
+  } else if (tower.type === "beacon") {
+    sound.play("beacon");
+    const pColor = tower.spec === "a" ? "#fbbf24" : tower.spec === "b" ? "#38bdf8" : "#14b8a6";
+    state.pulses.push({ x: tower.x, y: tower.y, radius: 14, maxRadius: stats.range, color: pColor, life: 0.40, maxLife: 0.40 });
+    const rSq = stats.range * stats.range;
+    for (const e of state.enemies) {
+      if (e.dead || distSq(tower.x, tower.y, e.x, e.y) > rSq) continue;
+      e.phaseTimer = 0;
+      e.exposeTimer = Math.max(e.exposeTimer || 0, stats.exposeDur || 3.0);
+      if (stats.shieldStrip && e.shield > 0) {
+        const stripped = Math.min(e.shield, stats.shieldStrip);
+        e.shield -= stripped;
+        e.shieldRegenDelay = 3.0;
+        tower.totalDmg = (tower.totalDmg || 0) + stripped;
+        if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null, soldTowers: [] };
+        state.runStats.totalDmg = (state.runStats.totalDmg || 0) + stripped;
+      }
+      damageEnemy(e, stats.dmg, 1.0, tower);
+      e.markTimer = Math.max(e.markTimer || 0, stats.markDur || 3.5);
+      e.markPct = Math.max(e.markPct || 0, stats.markPct || 0.15);
+      if (stats.pulseSlow) {
+        const capS = (e.type === "titan" || e.type === "overlord") ? Math.min(0.20, stats.pulseSlow) : stats.pulseSlow;
+        if (capS >= e.slowPct || e.slowTimer <= 0.1) e.slowPct = capS;
+        e.slowTimer = Math.max(e.slowTimer, stats.pulseSlowDur || 1.3);
+      }
+    }
+    if (state.waveActive && state.markedCrystalId !== null) {
+      const mc = state.crystals.find((c) => c.id === state.markedCrystalId && c.hp > 0);
+      if (mc && distSq(tower.x, tower.y, mc.x, mc.y) <= rSq) damageCrystal(mc, stats.dmg, tower);
+    }
   }
 }
 

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>铁壁防线 · Bastion Protocol</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314181e'/%3E%3Cpath d='M16 4l10 4v7c0 6.5-4.3 11.4-10 13-5.7-1.6-10-6.5-10-13V8l10-4z' fill='%23f59e0b' stroke='%23fef3c7' stroke-width='1.5'/%3E%3Cpath d='M16 9l5 2v4c0 3.3-2.1 5.9-5 7-2.9-1.1-5-3.7-5-7v-4l5-2z' fill='%231e1236'/%3E%3Ccircle cx='16' cy='15' r='2.5' fill='%23a855f7'/%3E%3C/svg%3E" />
-  <meta name="description" content="HTML5 十二关两幕战役战术塔防：完整战役剧情、实时战术无线电、渐进式图鉴与档案、6 大防卫塔与双分支专精、增幅台、晶簇采集、量子跃迁门、动态天气与无尽模式。" />
+  <meta name="description" content="HTML5 十六关三幕战役战术塔防：7 大防卫塔与 14 条分支专精、指挥部科技树、战术合约与每日突袭、实时无线电、渐进式图鉴与 38 项剧情档案、动态天气与无尽模式。" />
   <meta property="og:title" content="铁壁防线 · Bastion Protocol" />
-  <meta property="og:description" content="12 大关卡两幕战役塔防 + 6 座可专精防卫塔 + 剧情通讯与机密档案 + 14 枚战术勋章：点开即玩！" />
-  <link rel="stylesheet" href="./styles/theme.css?v=5" />
-  <link rel="stylesheet" href="./styles/hud.css?v=5" />
-  <link rel="stylesheet" href="./styles/battlefield.css?v=5" />
-  <link rel="stylesheet" href="./styles/modals.css?v=5" />
-  <link rel="stylesheet" href="./styles/story.css?v=5" />
+  <meta property="og:description" content="16 大关卡三幕战役塔防 + 7 座可专精防卫塔 + 指挥部科技树 + 每日突袭与战术合约 + 18 枚勋章：点开即玩！" />
+  <link rel="stylesheet" href="./styles/theme.css?v=6" />
+  <link rel="stylesheet" href="./styles/hud.css?v=6" />
+  <link rel="stylesheet" href="./styles/battlefield.css?v=6" />
+  <link rel="stylesheet" href="./styles/modals.css?v=6" />
+  <link rel="stylesheet" href="./styles/story.css?v=6" />
 </head>
 <body>
   <div class="app-shell">
@@ -34,18 +34,26 @@
             <option value="stage10">第 10 关：相位回廊</option>
             <option value="stage11">第 11 关：熵流熔炉</option>
             <option value="stage12">第 12 关：母巢王座</option>
+            <option value="stage13">第 13 关：渊骸登陆</option>
+            <option value="stage14">第 14 关：奇点迷宫</option>
+            <option value="stage15">第 15 关：噬星回廊</option>
+            <option value="stage16">第 16 关：深渊母核</option>
           </select>
           <button id="btn-stage-modal" type="button" class="btn stage-trigger">
             <span id="stage-btn-label">第 1 关 · 峡谷前哨</span>
-            <span class="stars-gold" id="hud-stars">★ 0/36</span>
+            <span class="stars-gold" id="hud-stars">★ 0/48</span>
             <span>▾</span>
           </button>
           <button id="btn-briefing" type="button" class="btn briefing-trigger" title="快捷键 B">简报</button>
+          <button id="btn-tech" type="button" class="btn tech-trigger" title="快捷键 T：指挥部科技树">
+            <span id="tech-btn-label">科技</span>
+          </button>
           <button id="btn-codex" type="button" class="btn codex-trigger" title="快捷键 C">
-            <span id="codex-count">图鉴 0/10</span>
+            <span id="codex-count">图鉴 0/11</span>
             <span id="codex-new-dot" class="codex-new-dot hidden">新</span>
           </button>
           <span id="weather-badge" class="weather-badge hidden">天气正常</span>
+          <span id="mutator-badge" class="weather-badge mutator-badge hidden">合约</span>
         </div>
 
         <div class="hud-stats">
@@ -74,15 +82,18 @@
 
       <div class="header-row controls">
         <div class="btn-group">
-          <button id="btn-start-wave" type="button" class="btn btn-primary">开始第 1 波</button>
+          <button id="btn-start-wave" type="button" class="btn btn-primary" title="快捷键 N：发波 / 提前迎战">开始第 1 波</button>
           <button id="btn-orbital" type="button" class="btn btn-danger" title="快捷键 Q">轨道轰炸 (Q)</button>
           <button id="btn-overdrive" type="button" class="btn btn-overdrive" title="快捷键 W：全体炮塔攻速+35%、射程+10% 并免疫暴风雪冻缓 (5s)">全军超频 (W)</button>
-          <button id="btn-speed" type="button" class="btn">1x</button>
+          <button id="btn-speed" type="button" class="btn" title="快捷键 V：切换 1x / 2x / 3x 速度">1x</button>
           <button id="btn-pause" type="button" class="btn" title="快捷键 Space">暂停</button>
         </div>
 
         <div class="btn-group">
-          <span id="wave-preview" class="wave-preview"></span>
+          <div class="wave-intel-anchor">
+            <button id="wave-preview" type="button" class="wave-preview" title="悬停预览路径流向 · 点击查看下一波敌军详情"></button>
+            <div id="wave-intel-pop" class="wave-intel-pop hidden" role="region" aria-label="下一波敌军情报"></div>
+          </div>
           <button id="btn-theme" type="button" class="btn" title="切换深色/浅色主题">主题: 深色</button>
           <button id="btn-sound" type="button" class="btn">音效: 开</button>
           <button id="btn-reset" type="button" class="btn">重开</button>
@@ -131,6 +142,7 @@
               <div><div class="lbl">总积分</div><div id="end-score" class="val">0</div></div>
             </div>
             <div id="end-mvp" class="overlay-mvp hidden"></div>
+            <div id="end-dmg-chart" class="overlay-dmg-chart hidden"></div>
             <div class="btn-group" style="justify-content:center;">
               <button id="btn-next-stage" type="button" class="btn btn-primary hidden">下一关 →</button>
               <button id="btn-endless" type="button" class="btn btn-success hidden">进入无尽模式</button>
@@ -143,8 +155,8 @@
       <section class="bottom-grid">
         <div class="panel box">
           <div class="box-head">
-            <h2>防御塔部署（快捷键 1–6）</h2>
-            <span id="build-hint" class="build-hint">点击空地/增幅台建造，点击晶簇标记集火</span>
+            <h2>防御塔部署（快捷键 1–7）</h2>
+            <span id="build-hint" class="build-hint">点击空地/增幅台建造，点击晶簇标记集火，点击敌军查看情报</span>
           </div>
           <div class="tower-strip">
             <button id="tower-select-vulcan" data-tower="vulcan" type="button" class="tower-card">
@@ -177,14 +189,21 @@
               <div class="tower-cost" style="color:#9333ea">195 金</div>
               <div class="tower-desc">聚焦递增 · 破隐</div>
             </button>
+            <button id="tower-select-beacon" data-tower="beacon" type="button" class="tower-card">
+              <div class="tower-card-top"><span>7 星穹信标</span><span class="dot" style="background:#14b8a6"></span></div>
+              <div class="tower-cost" style="color:#0d9488">175 金</div>
+              <div class="tower-desc">光环增幅 · 易伤破隐</div>
+            </button>
           </div>
         </div>
 
         <div class="panel box" style="display:flex;flex-direction:column;justify-content:center;">
           <div id="inspector-empty" class="inspector-empty">
             <div style="margin-bottom:4px;"><strong>战术面板</strong></div>
-            选择已部署炮塔可升级至 <strong>Lv.3</strong>、切换瞄准目标或出售返还 <strong>75%</strong>。点击 <strong>晶簇</strong> 可标记集火（仅战斗波次中攻击），踩上 <strong>增幅台</strong> 伤害 +25% / 射程 +15%。
+            选择已部署炮塔可升级至 <strong>Lv.3</strong>、切换瞄准目标或出售返还。点击 <strong>晶簇</strong> 可标记集火，点击 <strong>敌军</strong> 查看实时生命/护甲/弱点状态。
             <div class="kbd-row">
+              <span><kbd>T</kbd> 科技</span>
+              <span><kbd>N</kbd> 发波</span>
               <span><kbd>B</kbd> 简报</span>
               <span><kbd>Q</kbd> 轰炸</span>
               <span><kbd>W</kbd> 超频</span>
@@ -201,6 +220,7 @@
                 <span id="insp-name">哨戒机炮</span>
                 <span id="insp-level" class="badge">Lv.1</span>
                 <span id="insp-boost" class="badge badge-boost hidden">增幅</span>
+                <span id="insp-aura" class="badge badge-aura hidden">信标光环</span>
               </div>
               <span id="insp-kills" style="font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;">击杀 0</span>
             </div>
@@ -226,6 +246,24 @@
               <button id="btn-sell-tower" type="button" class="btn btn-sell">出售 60g</button>
             </div>
           </div>
+
+          <div id="enemy-inspector-panel" class="insp-panel enemy-insp-panel hidden">
+            <div class="insp-head">
+              <div class="insp-title">
+                <span id="enemy-insp-dot" class="dot"></span>
+                <span id="enemy-insp-name">敌方单位</span>
+                <span id="enemy-insp-role" class="badge">轻型侦察</span>
+              </div>
+              <button id="btn-close-enemy-insp" type="button" class="enemy-insp-close" title="取消选中 (Esc)">× Esc</button>
+            </div>
+            <div class="insp-stats enemy-insp-stats">
+              <div class="insp-cell"><div class="lbl">生命</div><div id="enemy-insp-hp" class="val">0/0</div></div>
+              <div class="insp-cell"><div class="lbl">护盾</div><div id="enemy-insp-shield" class="val">0</div></div>
+              <div class="insp-cell"><div class="lbl">护甲 / 移速</div><div id="enemy-insp-armor-speed" class="val">0 / 0</div></div>
+            </div>
+            <div id="enemy-insp-statuses" class="enemy-status-tags"></div>
+            <div id="enemy-insp-counter" class="insp-perk enemy-insp-counter"></div>
+          </div>
         </div>
       </section>
 
@@ -234,7 +272,7 @@
         <span class="legend-item">金框=增幅台(+25%攻/+15%距)</span>
         <span class="legend-item">晶簇=点击集火夺金(仅战中攻击)</span>
         <span class="legend-item">旋涡=量子跃迁门</span>
-        <span class="legend-item">顶部「简报 (B)」重看剧情 · 「图鉴 (C)」查看敌情与机密档案</span>
+        <span class="legend-item">「科技 (T)」指挥部科技树 · 「图鉴 (C)」查看敌情与档案 · 悬停发波区预览路线</span>
       </section>
     </main>
   </div>
@@ -244,11 +282,12 @@
     <div class="stage-modal-card">
       <div class="stage-modal-head">
         <div>
-          <h2 id="stage-modal-title">战役选关 · 12 大战术防区</h2>
-          <div class="stage-modal-meta">全部关卡均可直接挑战 · 满分守城 3★ / 残血≥12 为 2★ / 通关 1★ · 总进度：<span id="modal-total-stars" class="stars-gold">★ 0/36</span></div>
+          <h2 id="stage-modal-title">战役选关 · 16 大三幕战术防区</h2>
+          <div class="stage-modal-meta">全部关卡均可直接挑战 · 满分守城 3★ / 残血≥60% 为 2★ / 通关 1★ · 总进度：<span id="modal-total-stars" class="stars-gold">★ 0/48</span></div>
         </div>
         <button id="btn-close-stage-modal" type="button" class="btn">关闭</button>
       </div>
+      <div id="stage-challenge-panel" class="stage-challenge-panel"></div>
       <div id="stage-grid" class="stage-grid"></div>
     </div>
   </div>
@@ -264,11 +303,12 @@
         <button id="btn-close-codex" type="button" class="btn">关闭</button>
       </div>
       <div class="codex-tabs">
-        <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/10)</button>
+        <button id="codex-tab-enemies" type="button" class="codex-tab active">敌方情报 (0/11)</button>
         <button id="codex-tab-terrain" type="button" class="codex-tab">地形与机关</button>
         <button id="codex-tab-towers" type="button" class="codex-tab">我方武装</button>
-        <button id="codex-tab-medals" type="button" class="codex-tab">战术勋章 (0/14)</button>
-        <button id="codex-tab-story" type="button" class="codex-tab">剧情档案 (0/29)</button>
+        <button id="codex-tab-tech" type="button" class="codex-tab">指挥科技</button>
+        <button id="codex-tab-medals" type="button" class="codex-tab">战术勋章 (0/18)</button>
+        <button id="codex-tab-story" type="button" class="codex-tab">剧情档案 (0/38)</button>
       </div>
       <div id="codex-content" class="codex-grid"></div>
       <div class="codex-footer">
@@ -315,7 +355,7 @@
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=5"></script>
+  <script type="module" src="./src/main.js?v=6"></script>
   <script>
     if (window.location.protocol === "file:") {
       window.addEventListener("load", function () {

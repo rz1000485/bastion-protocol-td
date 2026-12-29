@@ -18,6 +18,10 @@ export const MEDAL_DEFS = [
   { id: "medal_slayer_500",     code: "MDL-10", name: "百战歼星者", tier: "gold",      icon: "crosshair",   desc: "累计歼灭 500 只敌军单位，且累计击毁至少 10 尊泰坦领主。" },
   { id: "medal_endless_20",     code: "MDL-11", name: "无尽先驱",   tier: "gold",      icon: "infinity",    desc: "在任意防区的无尽模式中成功肃清第 20 波或更高波次。" },
   { id: "medal_endless_30",     code: "MDL-12", name: "永恒铁壁",   tier: "prismatic", icon: "omega",       desc: "在任意防区的无尽模式中成功肃清第 30 波或更高波次。" },
-  { id: "medal_rift_conqueror", code: "MDL-13", name: "裂隙征服者", tier: "gold",      icon: "prism",       desc: "通关全部 12 大战役防区，彻底封印虚空母巢王座。" },
-  { id: "medal_supreme_marshal",code: "MDL-14", name: "苍穹大元帅", tier: "prismatic", icon: "singularity", desc: "夺得两幕战役全部 36 / 36 颗战术评价星。" }
+  { id: "medal_rift_conqueror", code: "MDL-13", name: "裂隙征服者", tier: "gold",      icon: "prism",       desc: "通关第一、二幕全部 12 个战役防区" },
+  { id: "medal_supreme_marshal",code: "MDL-14", name: "苍穹大元帅", tier: "prismatic", icon: "singularity", desc: "累计获得 36 颗战役星章" },
+  { id: "medal_abyss_breaker",  code: "MDL-15", name: "破渊远征王", tier: "gold",      icon: "singularity", desc: "通关全部 16 个三幕战役防区" },
+  { id: "medal_eternal_marshal",code: "MDL-16", name: "永恒铁壁元帅", tier: "prismatic", icon: "omega",     desc: "三幕 16 大战役防区全部达成 3★ 满星（48 ★）" },
+  { id: "medal_contract_victor",code: "MDL-17", name: "高压合约猎人", tier: "gold",      icon: "shield",    desc: "同时开启至少 2 项战术风险词缀并成功通关任意战役" },
+  { id: "medal_daily_vanguard", code: "MDL-18", name: "每日突袭先锋", tier: "silver",    icon: "radar",     desc: "成功完成任意一次【每日突袭行动】挑战" }
 ];

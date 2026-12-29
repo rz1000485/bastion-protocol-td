@@ -76,5 +76,61 @@ export const TOWER_DEFS = {
       a: { key: "a", id: "singularity", name: "虚空奇点束", short: "奇点", cost: 380, dmg: 128, rate: 0.28, range: 295, armorIgnore: 1.0, rampStep: 0.20, rampMax: 1.00, exposeDur: 4.5, shieldMult: 2.4, summary: "真伤 · 锁定叠伤最高+100%", desc: "转化为纯粹虚空真伤（对盾2.4×），持续锁定同一目标最高叠加 +100% 聚焦伤害并破隐 4.5s" },
       b: { key: "b", id: "refraction", name: "棱镜折射阵", short: "折射", cost: 360, dmg: 105, rate: 0.30, range: 275, armorIgnore: 0.85, rampStep: 0.15, rampMax: 0.60, exposeDur: 4.0, refractCount: 2, refractRatio: 0.55, refractRange: 135, summary: "主束折射 2 道 55% 副光束", desc: "命中主目标后向周围 135px 内额外折射 2 道次级光棱束（各造成 55% 伤害并同步破隐）" }
     }
+  },
+  beacon: {
+    id: "beacon",
+    name: "星穹信标",
+    cost: 175,
+    color: "#14b8a6",
+    darkColor: "#0f766e",
+    perk: "光环强化邻近友塔输出与攻速 · 脉冲破隐并标记敌军易伤",
+    levels: [
+      { dmg: 18, rate: 1.55, range: 150, auraRange: 135, auraDmg: 0.10, auraRate: 0.10, markPct: 0.15, markDur: 3.5, exposeDur: 3.0, upgCost: 130 },
+      { dmg: 30, rate: 1.42, range: 165, auraRange: 150, auraDmg: 0.15, auraRate: 0.14, markPct: 0.20, markDur: 3.8, exposeDur: 3.4, upgCost: 190 },
+      { dmg: 45, rate: 1.28, range: 182, auraRange: 168, auraDmg: 0.20, auraRate: 0.18, markPct: 0.25, markDur: 4.2, exposeDur: 3.8 }
+    ],
+    specs: {
+      a: {
+        key: "a",
+        id: "beacon_command",
+        name: "苍穹指挥链",
+        short: "指挥",
+        cost: 245,
+        dmg: 58,
+        rate: 1.18,
+        range: 195,
+        auraRange: 195,
+        auraDmg: 0.26,
+        auraRate: 0.22,
+        auraRangeBonus: 0.12,
+        auraFreezeImmune: true,
+        markPct: 0.25,
+        markDur: 4.5,
+        exposeDur: 4.2,
+        summary: "全域光环 + 防冻免疫",
+        desc: "光环扩展至 195，邻近友塔伤害+26%、冷却-22%、射程+12% 且免疫暴风雪冻缓"
+      },
+      b: {
+        key: "b",
+        id: "beacon_breaker",
+        name: "奇点破界脉冲",
+        short: "破界",
+        cost: 260,
+        dmg: 76,
+        rate: 1.15,
+        range: 205,
+        auraRange: 168,
+        auraDmg: 0.20,
+        auraRate: 0.18,
+        markPct: 0.35,
+        markDur: 4.8,
+        exposeDur: 4.8,
+        shieldStrip: 140,
+        pulseSlow: 0.28,
+        pulseSlowDur: 1.3,
+        summary: "破盾 140 + 35% 易伤",
+        desc: "脉冲额外剥离 140 护盾并减速 28%，敌军易伤标记提升至 +35%（持续 4.8s）"
+      }
+    }
   }
 };

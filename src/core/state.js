@@ -19,6 +19,9 @@ export const state = {
   weatherFlakes: [],
   gold: 260,
   coreHp: MAX_CORE_HP,
+  maxCoreHp: MAX_CORE_HP,
+  coreShield: 0,
+  maxCoreShield: 0,
   wave: 0,
   score: 0,
   kills: 0,
@@ -29,6 +32,12 @@ export const state = {
   victoryShown: false,
   selectedBuild: null,
   selectedTowerId: null,
+  selectedEnemyId: null,
+  previewLanes: false,
+  waveIntelOpen: false,
+  activeMutators: [],
+  pendingMutators: [],
+  dailyChallengeKey: null,
   orbitalMode: false,
   orbitalCd: 0,
   orbitalStrikes: [],
@@ -53,7 +62,8 @@ export const state = {
     orbitalUsed: false,
     totalDmg: 0,
     orbitalDmg: 0,
-    soldMvp: null
+    soldMvp: null,
+    soldTowers: []
   },
   runFlags: {
     weatherRadioShown: false,
@@ -78,6 +88,9 @@ export const state = {
 export function resetRuntimeStateFields(startGold) {
   state.gold = startGold;
   state.coreHp = MAX_CORE_HP;
+  state.maxCoreHp = MAX_CORE_HP;
+  state.coreShield = 0;
+  state.maxCoreShield = 0;
   state.wave = 0;
   state.score = 0;
   state.kills = 0;
@@ -87,6 +100,9 @@ export function resetRuntimeStateFields(startGold) {
   state.victoryShown = false;
   state.selectedBuild = null;
   state.selectedTowerId = null;
+  state.selectedEnemyId = null;
+  state.previewLanes = false;
+  state.waveIntelOpen = false;
   state.orbitalMode = false;
   state.orbitalCd = 0;
   state.orbitalStrikes = [];
@@ -114,7 +130,8 @@ export function resetRuntimeStateFields(startGold) {
     orbitalUsed: false,
     totalDmg: 0,
     orbitalDmg: 0,
-    soldMvp: null
+    soldMvp: null,
+    soldTowers: []
   };
   state.runFlags = {
     weatherRadioShown: false,

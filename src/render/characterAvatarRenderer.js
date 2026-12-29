@@ -398,6 +398,85 @@ export function renderStoryBannerArt(canvas, artType, stageDef = null) {
     ctx.fillStyle = "rgba(243, 232, 255, 0.9)";
     ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
     ctx.fillText("VOID THRONE // SINGULARITY SEALED", 14, 20);
+  } else if (artType === "abyss_singularity") {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#050714");
+    bg.addColorStop(0.5, "#1d0924");
+    bg.addColorStop(1, "#071a24");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Abyssal starfield
+    ctx.fillStyle = "rgba(244, 114, 182, 0.52)";
+    for (let i = 0; i < 40; i++) {
+      const px = (i * 89 + 17) % W;
+      const py = (i * 43 + 13) % H;
+      ctx.fillRect(px, py, i % 5 === 0 ? 2 : 1.2, i % 5 === 0 ? 2 : 1.2);
+    }
+
+    // Collapsing magenta-gold singularity horizon
+    const horizon = ctx.createRadialGradient(W * 0.5, H * 0.56, 6, W * 0.5, H * 0.56, 175);
+    horizon.addColorStop(0, "rgba(253, 224, 71, 0.92)");
+    horizon.addColorStop(0.28, "rgba(236, 72, 153, 0.62)");
+    horizon.addColorStop(0.65, "rgba(131, 24, 67, 0.28)");
+    horizon.addColorStop(1, "rgba(5, 7, 20, 0)");
+    ctx.fillStyle = horizon;
+    ctx.fillRect(0, 0, W, H);
+
+    // Shatter rays
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6 + 0.18;
+      const r0 = 22;
+      const r1 = i % 2 === 0 ? 115 : 78;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 + Math.cos(a) * r0, H * 0.56 + Math.sin(a) * (r0 * 0.55));
+      ctx.lineTo(W * 0.5 + Math.cos(a) * r1, H * 0.56 + Math.sin(a) * (r1 * 0.55));
+      ctx.stroke();
+    }
+
+    // Singularity accretion ellipses
+    ctx.strokeStyle = "rgba(244, 114, 182, 0.85)";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.56, 146, 26, -0.09, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.8)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(W * 0.5, H * 0.56, 112, 20, 0.09, 0, Math.PI * 2); ctx.stroke();
+
+    // Teal-gold Bastion Aegis seal locking over the rift
+    ctx.strokeStyle = "#14b8a6";
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.arc(W * 0.5, H * 0.56, 31, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeStyle = "#2dd4bf";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, H * 0.56 - 20);
+    ctx.lineTo(W * 0.5 + 17, H * 0.56 - 10);
+    ctx.lineTo(W * 0.5 + 14, H * 0.56 + 9);
+    ctx.lineTo(W * 0.5, H * 0.56 + 21);
+    ctx.lineTo(W * 0.5 - 14, H * 0.56 + 9);
+    ctx.lineTo(W * 0.5 - 17, H * 0.56 - 10);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.strokeStyle = "#fde047";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.5, H * 0.56 - 10);
+    ctx.lineTo(W * 0.5 + 8, H * 0.56);
+    ctx.lineTo(W * 0.5, H * 0.56 + 10);
+    ctx.lineTo(W * 0.5 - 8, H * 0.56);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(253, 242, 248, 0.9)";
+    ctx.font = "600 12px ui-monospace, SFMono-Regular, Menlo, monospace";
+    ctx.fillText("ABYSS CORE // SINGULARITY EXTINGUISHED", 14, 20);
   } else {
     // omega_dawn
     const bg = ctx.createLinearGradient(0, 0, W, H);

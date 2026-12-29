@@ -111,6 +111,36 @@ export const FINALE_SCENE = {
   ]
 };
 
+export const ACT3_FINALE_SCENE = {
+  id: "act3_finale",
+  archiveKey: "act3_finale",
+  tag: "第三幕大终章 · ACT III OMEGA FINALE",
+  title: "深渊寂灭 · 永恒铁壁",
+  sceneArt: "abyss_singularity",
+  lines: [
+    {
+      speaker: "hive",
+      text: "……母核……归寂……深渊……王座……崩解……千万年……虫群……意志……终于……沉入……永恒寂静……"
+    },
+    {
+      speaker: "aura",
+      text: "深渊母核已彻底汽化，高维菌毯共振网络全面停摆！三幕远征终极战报已写入星联永恒档案：累计夺得 {totalStars} 颗战术评价星，累计歼灭蚀星单位 {totalKills} 只。"
+    },
+    {
+      speaker: "reyes",
+      text: "星穹信标的相位标定链在最后一秒锁死了母核奇点……从峡谷前哨的机炮到母核王座的光棱与信标矩阵，人类工程学今天站在了群星之巅！"
+    },
+    {
+      speaker: "lin",
+      text: "守望者，我们跨越了奥米茄-7 的烽火、撕裂了绯红裂谷的迷雾，终于在深渊母星的心脏敲响了终结的钟声。十六大防区全境光复，再无一丝威胁残留。"
+    },
+    {
+      speaker: "lin",
+      text: "第七防卫署最高统帅部今日正式解除战时静默——敬礼，永恒铁壁的缔造者！群星的新黎明，由你亲手点亮！"
+    }
+  ]
+};
+
 export const STAGE_STORIES = {
   stage1: {
     stageId: "stage1",
@@ -513,6 +543,139 @@ export const STAGE_STORIES = {
       9: { speaker: "hive", text: "……三尊巨像……与……督军……碾碎……最后的防线……" },
       18: { speaker: "aura", text: "第 18 波大决战！四尊泰坦领主倾巢而出——挡下这一波，封印永成！" }
     }
+  },
+  stage13: {
+    stageId: "stage13",
+    chapter: "第十三章 · 深渊母星",
+    location: "渊骸登陆场",
+    briefing: {
+      id: "briefing_stage13",
+      stageId: "stage13",
+      tag: "第十三章 · 深渊母星 · 战前简报",
+      title: "第 13 关 · 渊骸登陆",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "lin", text: "第三幕「深渊远征」正式启航！我们的突击舱已强行着陆在蚀星虫群的深渊母星外围——渊骸登陆场。必须立刻构筑稳固的前进基地。" },
+        { speaker: "reyes", text: "工程部同步解锁了第 7 号战术设施——「星穹信标」（按 7 键部署）！它能在范围内投射相位标定脉冲，对敌军施加易伤标记并放大全军集火输出。" },
+        { speaker: "aura", text: "高危预警！深渊菌毯深处检测到前所未有的奇点级生命体征——「深渊主宰」正在苏醒，它兼具周期护盾脉冲、子嗣召唤与高额抗减速特性！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage13",
+      stageId: "stage13",
+      tag: "第十三章 · 战后通讯",
+      title: "渊骸登陆 · 桥头堡立",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "reyes", text: "星穹信标的相位标定链在实战中完美生效！深渊主宰的护盾频率一旦被标记，光棱与电磁炮就能直接穿透它的核心甲壳。" },
+        { speaker: "lin", text: "桥头堡已经站稳，但前方空间曲率急剧扭曲——第 14 防区出现了两座互相嵌套的母星双子奇点迷宫。" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "渊骸登陆场接敌！优先在关键火力交叉口部署星穹信标，配合主力防卫塔打开局面。" },
+      9: { speaker: "aura", text: "中期警报：多股异星集群沿渊骸通道逼近，注意利用信标易伤标记压制重甲梯队。" },
+      18: { speaker: "hive", text: "……异乡的……守望者……你们踏上了……母星的……骸骨……深渊主宰……将吞噬……一切……" }
+    }
+  },
+  stage14: {
+    stageId: "stage14",
+    chapter: "第十四章 · 奇点防区",
+    location: "母星双子奇点迷宫",
+    briefing: {
+      id: "briefing_stage14",
+      stageId: "stage14",
+      tag: "第十四章 · 奇点防区 · 战前简报",
+      title: "第 14 关 · 奇点迷宫",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "aura", text: "侦测到双子奇点产生剧烈空间折叠！母星菌毯在此交织成极其复杂的环形与交叉迷宫，敌军路径将在跃迁与折返间不断交汇。" },
+        { speaker: "reyes", text: "迷宫中段蕴含高纯度深渊晶簇，合理覆盖星穹信标与光棱折射矩阵，能让每一段折返通道变成敌军的绞肉机。" },
+        { speaker: "lin", text: "看清双子奇点的跃迁落点，别让相位潜行者与裂隙督军趁乱穿透内环！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage14",
+      stageId: "stage14",
+      tag: "第十四章 · 战后通讯",
+      title: "奇点迷宫 · 空间稳固",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "aura", text: "双子奇点锚定完成，迷宫区域的高维畸变已被我方火控网强行压平。" },
+        { speaker: "reyes", text: "前方大气温度骤降至绝对零度边缘，极寒风暴与深渊能量正在长廊里碰撞——下一站是噬星回廊。" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "aura", text: "双子奇点通道已激活，注意观察迷宫内环与外环的火力衔接。" },
+      10: { speaker: "reyes", text: "第 10 波混合主力压进！确保核心区周围的星穹信标与破隐防线全功率运转。" },
+      19: { speaker: "lin", text: "第 19 波终局冲击！深渊主宰亲率精锐穿越奇点迷宫，全军集火锁死出口！" }
+    }
+  },
+  stage15: {
+    stageId: "stage15",
+    chapter: "第十五章 · 寒渊长廊",
+    location: "噬星回廊",
+    briefing: {
+      id: "briefing_stage15",
+      stageId: "stage15",
+      tag: "第十五章 · 寒渊长廊 · 战前简报",
+      title: "第 15 关 · 噬星回廊",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "lin", text: "这里是通往深渊母核王座的最后一道咽喉——噬星回廊。整整 20 波的漫长消耗战即将开始，每一份资金与增幅台都要用到极致。" },
+        { speaker: "reyes", text: "回廊内残存的极寒裂隙将放大霜脉发生器的减速覆盖，但深渊主宰的抗减速特质依然棘手，必须靠星穹信标与磁轨炮硬杀！" },
+        { speaker: "hive", text: "……越过……噬星长廊……便是……母核……心脏……你们的……勇气……终将……冻结……" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage15",
+      stageId: "stage15",
+      tag: "第十五章 · 战后通讯",
+      title: "噬星回廊 · 门户洞开",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "lin", text: "整整 20 波死战……噬星回廊已被彻底贯通！前方再无任何外围防线。" },
+        { speaker: "aura", text: "苍穹号已将全部轨道能量聚焦至「深渊母核王座」。指挥官，终极一战就在眼前。" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "寒渊长廊第一波接敌！稳扎稳打，逐步向中段推进高阶专精炮塔。" },
+      10: { speaker: "aura", text: "半程警报：高强度重甲与督军编队正沿长廊压上，留意核心防线容错。" },
+      20: { speaker: "reyes", text: "第 20 波极限突围！打穿这最后一波，我们就直捣深渊母核王座！" }
+    }
+  },
+  stage16: {
+    stageId: "stage16",
+    chapter: "终章 · 母核决战",
+    location: "深渊母核王座",
+    briefing: {
+      id: "briefing_stage16",
+      stageId: "stage16",
+      tag: "终章 · 母核决战 · 战前简报",
+      title: "第 16 关 · 深渊母核",
+      sceneArt: "stage_tactical",
+      lines: [
+        { speaker: "hive", text: "……来吧……守望者……这是……一切噩梦的……起点……亦是……母核……最后的……王座……" },
+        { speaker: "lin", text: "全体注意，我们已抵达蚀星虫群的源头——深渊母核王座！这是决定人类群星存亡的最终决战。" },
+        { speaker: "reyes", text: "所有军械科技已全线解禁！让星穹信标串联起光棱聚焦塔、苍穹电磁炮与电弧磁暴塔，把母核王座轰成宇宙尘埃！" },
+        { speaker: "aura", text: "「苍穹号」全舰武器过载就绪。守望者，请下达最终战役的开火指令！" }
+      ]
+    },
+    debriefing: {
+      id: "debriefing_stage16",
+      stageId: "stage16",
+      tag: "终章 · 凯旋捷报",
+      title: "深渊母核 · 彻底寂灭",
+      sceneArt: "victory_link",
+      lines: [
+        { speaker: "aura", text: "深渊母核王座已彻底崩塌，母星全部虫群中枢信号永久静默！" },
+        { speaker: "lin", text: "一切都结束了……全星域广播通道已接通，向人类宣告永恒铁壁的最终胜利！" }
+      ]
+    },
+    waveComms: {
+      1: { speaker: "lin", text: "母核决战正式打响！稳住各条入口咽喉，抢占增幅台并布设星穹信标。" },
+      10: { speaker: "hive", text: "……母核……觉醒……你们的……钢铁……不过是……尘埃……" },
+      20: { speaker: "aura", text: "第 20 波最终决战！深渊主宰与泰坦领主倾巢压上——倾泻全部火力与轨道轰炸，迎接黎明！" }
+    }
   }
 };
 
@@ -527,7 +690,8 @@ export const EVENT_RADIOS = {
     splitter: { speaker: "aura", text: "警惕「裂殖母虫」：击杀时会分裂成两只斥候，别在核心门口最后才打爆它！" },
     phantom: { speaker: "aura", text: "警告「相位潜行者」：会闪烁潜行闪避 55% 非真伤火力！快部署光棱聚焦塔（按 6）破除潜行！" },
     harbinger: { speaker: "reyes", text: "高危目标「裂隙督军」！重甲厚盾且会为周围友军充能护盾并净化减速，优先集中真伤点杀！" },
-    titan: { speaker: "lin", text: "终极威胁「泰坦领主」现身！14 点重甲且突破直扣 5 点核心，集中全部脆化、削甲与轨道轰炸！" }
+    titan: { speaker: "lin", text: "终极威胁「泰坦领主」现身！14 点重甲且突破直扣 5 点核心，集中全部脆化、削甲与轨道轰炸！" },
+    overlord: { speaker: "aura", text: "高危奇点警报！【深渊主宰】现身：周期展开护盾脉冲并召唤子嗣，且大幅抗减速。部署星穹信标施加易伤标记，配合光棱与磁轨集火！" }
   },
   weather: {
     blizzard: { speaker: "reyes", text: "暴风雪降临！霜脉发生器已进入超频（伤害+30%/冷却-18%），其他炮塔暂受寒潮减速。" },
@@ -711,6 +875,58 @@ export const LORE_ARCHIVES = [
     paragraphs: [
       "当虚空王座的奇点被双重星环彻底锁死，奥米茄-7 与绯红裂谷之间长达三年的拉锯战终于画上句号。人类第一次正面封印了高维入侵源，并将裂隙科技纳入星联防卫网。",
       "「只要仍有人愿意守在第一道闸口前，铁壁防线就永不倾覆。」——铁壁协议永久纪念碑铭文。"
+    ]
+  },
+  {
+    id: "lore_aegis_beacon",
+    code: "FILE-15",
+    title: "星穹信标与相位标定链",
+    category: "武装科技",
+    conditionText: "通关第 13 关【渊骸登陆】解锁",
+    unlockRule: { type: "stageClear", stageId: "stage13" },
+    paragraphs: [
+      "面对深渊母星表面无处不在的高维畸变与重型护盾体系，雷恩工程部与苍穹号战术 AI 雅典娜-7 联合研发了第 7 号辅助防卫设施——「星穹信标」。与传统直接杀伤炮塔不同，信标通过低功耗空间锚点在区域内建立闭合相位标定链。",
+      "任何踏入标定链辐射圈的敌方单位都会被强制写入脆弱谐振标记，不仅大幅提升全军所有火力（含电弧、光棱与电磁轨道炮）的穿透结算效率，还能协助友方塔群校准复杂跃迁后的目标轨迹。",
+      "「单座火炮总有上限，但星穹信标能把整条防线的输出连成一座放大矩阵。」——雷恩《第三幕军械列装简报》。"
+    ]
+  },
+  {
+    id: "lore_abyss_homeworld",
+    code: "FILE-16",
+    title: "深渊母星生态与菌毯奇点",
+    category: "异星档案",
+    conditionText: "通关第 14 关【奇点迷宫】解锁",
+    unlockRule: { type: "stageClear", stageId: "stage14" },
+    paragraphs: [
+      "与奥米茄-7 的贫瘠岩壳截然不同，深渊母星本身是一座由硅基菌毯与高维奇点脉络编织而成的巨型活体星球。地表那些看似静止的紫黑岩层，实际上是以万分之一秒为单位呼吸脉动的生物晶格。",
+      "在「双子奇点迷宫」防区中，母星菌毯甚至演化出局部空间折跃与多路径耦合能力，使蚀星虫群得以像血液流经毛细血管般瞬间穿梭战场。",
+      "第七防卫署生物工程组在取样报告末尾标注了最高警示：若不彻底摧毁母核王座，这颗星球本身就会在百年内分裂出新的裂隙种子。"
+    ]
+  },
+  {
+    id: "lore_overlord_genesis",
+    code: "FILE-17",
+    title: "深渊主宰：母核意志化身",
+    category: "异星档案",
+    conditionText: "通关第 15 关【噬星回廊】解锁",
+    unlockRule: { type: "stageClear", stageId: "stage15" },
+    paragraphs: [
+      "当远征军踏入母星内环，「深渊主宰」首次以实体形态降临战场。它并非单纯由母巢孵化的兵种，而是深渊母核直接投影于三维空间的意志化身——每一尊主宰体表都铭刻着与先驱者遗迹同源的几何奇点纹路。",
+      "在交火记录中，深渊主宰能够周期性释放高压护盾脉冲并从空间裂缝中直接召唤子嗣，同时其内部稳定的反重力核赋予了它极强的抗减速耐性，常规寒霜阻滞极难拖慢它的步伐。",
+      "唯有依托星穹信标的易伤标定，配合光棱聚焦塔与苍穹电磁炮的极限集火，方能在它撕裂核心防线前将其彻底肢解。"
+    ]
+  },
+  {
+    id: "lore_eternal_dawn",
+    code: "FILE-18",
+    title: "永恒黎明：铁壁最高统帅部纪元",
+    category: "指挥纪要",
+    conditionText: "通关第 16 关【深渊母核】解锁",
+    unlockRule: { type: "stageClear", stageId: "stage16" },
+    paragraphs: [
+      "星历 2186 年，随着深渊母核王座在「苍穹号」与地面矩阵的联合打击下彻底寂灭，跨越奥米茄-7 边疆、绯红裂谷与深渊母星的三幕远征正式载入人类史册。",
+      "最高统帅部正式废除战时紧急戒严，将《铁壁协议》升格为星联永久防御宪章，并将代号「守望者」在十六大防区、高压风险合约与每日突袭战线中的战术推演全部写入军事学院核心教材。",
+      "「黑暗或许还会从未知的深空袭来，但只要铁壁犹在，人类就永远拥有下一个黎明。」——林澈，铁壁最高统帅部就职演说。"
     ]
   }
 ];

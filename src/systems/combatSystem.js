@@ -15,12 +15,16 @@ import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
 import { damageEnemy } from "./enemySystem.js";
 import { damageCrystal } from "./crystalSystem.js";
+import { getActiveTechEffects } from "./techSystem.js";
+import { getCombinedMutatorEffects } from "./mutatorSystem.js";
 
 export function triggerOrbitalStrike(x, y) {
   if (state.gameOver || state.orbitalCd > 0) return false;
-  state.orbitalCd = ORBITAL_COOLDOWN;
+  const tech = getActiveTechEffects();
+  const mut = getCombinedMutatorEffects();
+  state.orbitalCd = Math.max(6, +((ORBITAL_COOLDOWN - (tech.orbitalCdReduce || 0)) * (mut.skillCdMult || 1)).toFixed(2));
   state.orbitalMode = false;
-  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null };
+  if (!state.runStats) state.runStats = { peakTowers: 0, orbitalUsed: false, totalDmg: 0, orbitalDmg: 0, soldMvp: null, soldTowers: [] };
   state.runStats.orbitalUsed = true;
   state.orbitalStrikes.push({
     x: Math.max(20, Math.min(LOGICAL_W - 20, x)),
@@ -28,7 +32,7 @@ export function triggerOrbitalStrike(x, y) {
     timer: ORBITAL_DELAY,
     maxTimer: ORBITAL_DELAY,
     radius: ORBITAL_RADIUS,
-    dmg: 180 + Math.max(1, state.wave) * 28
+    dmg: Math.round((180 + Math.max(1, state.wave) * 28) * (tech.orbitalDmgMult || 1))
   });
   uiHooks.onToast("轨道打击信标已锁定");
   uiHooks.onUiUpdate();
@@ -37,8 +41,10 @@ export function triggerOrbitalStrike(x, y) {
 
 export function triggerOverdrive() {
   if (state.gameOver || state.overdriveCd > 0) return false;
-  state.overdriveCd = OVERDRIVE_COOLDOWN;
-  state.overdriveTimer = OVERDRIVE_DURATION;
+  const tech = getActiveTechEffects();
+  const mut = getCombinedMutatorEffects();
+  state.overdriveCd = Math.max(8, +((OVERDRIVE_COOLDOWN - (tech.overdriveCdReduce || 0)) * (mut.skillCdMult || 1)).toFixed(2));
+  state.overdriveTimer = +((OVERDRIVE_DURATION + (tech.overdriveDurBonus || 0))).toFixed(2);
   sound.play("overdrive");
   const cx = state.coreTile[0] * TILE + TILE / 2;
   const cy = state.coreTile[1] * TILE + TILE / 2;
@@ -47,7 +53,7 @@ export function triggerOverdrive() {
     addParticles(t.x, t.y, "#38bdf8", 8, 95, 2.6);
   }
   addFloatText(cx, cy - 22, "全军超频!", "#38bdf8");
-  uiHooks.onToast("全军超频启动：全体炮塔攻速+35% / 射程+10% (5s)");
+  uiHooks.onToast(`全军超频启动：全体炮塔攻速+35% / 射程+10% (${state.overdriveTimer}s)`);
   uiHooks.onUiUpdate();
   return true;
 }
@@ -67,7 +73,8 @@ export function stepOrbitalStrikes(dt) {
       for (const e of state.enemies) {
         if (e.dead || distSq(s.x, s.y, e.x, e.y) > rSq) continue;
         damageEnemy(e, s.dmg, 1.0, null);
-        e.stunTimer = Math.max(e.stunTimer, e.type === "titan" ? 0.3 : 0.9);
+        const stunDur = e.type === "overlord" ? 0.25 : e.type === "titan" ? 0.3 : 0.9;
+        e.stunTimer = Math.max(e.stunTimer, stunDur);
       }
       for (let ci = state.crystals.length - 1; ci >= 0; ci--) {
         const c = state.crystals[ci];

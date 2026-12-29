@@ -48,5 +48,15 @@ export const BIOME_PALETTES = {
     name: "虚空王座",
     dark:  { groundA: "#161928", groundB: "#1b1f32", pathOuter: "#0b0d17", pathInner: "#19223c", pathDash: "rgba(168, 85, 247, 0.44)", obstacleFill: "#282f4c", obstacleTop: "#384369", obstacleStroke: "#0e111f" },
     light: { groundA: "#dde0ee", groundB: "#d1d5e8", pathOuter: "#8991b3", pathInner: "#b0b7d4", pathDash: "rgba(243, 232, 255, 0.74)", obstacleFill: "#7c84a6", obstacleTop: "#9ea6c4", obstacleStroke: "#596182" }
+  },
+  abyss: {
+    name: "深渊菌毯",
+    dark:  { groundA: "#121826", groundB: "#171f31", pathOuter: "#080b14", pathInner: "#122638", pathDash: "rgba(45, 212, 191, 0.44)", obstacleFill: "#212945", obstacleTop: "#2f3b61", obstacleStroke: "#0b0e1a" },
+    light: { groundA: "#dfe3f0", groundB: "#d3d8ea", pathOuter: "#8b92b5", pathInner: "#b2b8d6", pathDash: "rgba(224, 242, 254, 0.76)", obstacleFill: "#7c84a6", obstacleTop: "#9da5c4", obstacleStroke: "#586082" }
+  },
+  coreworld: {
+    name: "母星奇点",
+    dark:  { groundA: "#1a1423", groundB: "#21192c", pathOuter: "#0c0812", pathInner: "#2d1a35", pathDash: "rgba(251, 191, 36, 0.45)", obstacleFill: "#37233f", obstacleTop: "#4f3259", obstacleStroke: "#130a18" },
+    light: { groundA: "#eee6eb", groundB: "#e5dae2", pathOuter: "#ab92a2", pathInner: "#ccb7c4", pathDash: "rgba(254, 243, 199, 0.78)", obstacleFill: "#9b8192", obstacleTop: "#bca4b3", obstacleStroke: "#725b6a" }
   }
 };

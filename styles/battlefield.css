@@ -48,7 +48,7 @@
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 16px;
-  max-width: 430px;
+  max-width: 460px;
   width: 100%;
   padding: 20px;
   text-align: center;
@@ -84,6 +84,64 @@
   font-variant-numeric: tabular-nums;
 }
 .overlay-mvp strong { color: #fbbf24; }
+.overlay-dmg-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.dmg-chart-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.dmg-chart-row { display: flex; flex-direction: column; gap: 3px; }
+.dmg-chart-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+.dmg-chart-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dmg-sold-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--muted);
+}
+.dmg-chart-val { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.dmg-chart-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.dmg-chart-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
 .noscript-overlay {
   position: absolute;
   top: 0; right: 0; bottom: 0; left: 0;
@@ -141,8 +199,8 @@
 }
 .tower-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -150,7 +208,7 @@
 .tower-card {
   font-family: inherit;
   text-align: left;
-  padding: 8px;
+  padding: 8px 6px;
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -164,12 +222,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .tower-cost { font-size: 12px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .tower-desc {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 2px;
   overflow: hidden;
@@ -178,14 +237,14 @@
 }
 .inspector-empty { font-size: 12px; color: var(--muted); line-height: 1.55; padding: 4px 0; }
 .inspector-empty strong { color: var(--fg); }
-.kbd-row { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 6px; }
+.kbd-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
 .insp-panel { display: flex; flex-direction: column; gap: 8px; }
 .insp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.insp-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
-#insp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-title { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; font-size: 14px; font-weight: 700; }
+#insp-name, #enemy-insp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #insp-kills { flex-shrink: 0; white-space: nowrap; }
 .badge {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 6px;
@@ -195,6 +254,7 @@
   white-space: nowrap;
 }
 .badge-boost { color: #f59e0b; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
+.badge-aura { color: #14b8a6; border-color: rgba(20, 184, 166, 0.48); background: rgba(20, 184, 166, 0.12); }
 .badge-spec-a { color: #f59e0b; border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.14); }
 .badge-spec-b { color: #38bdf8; border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.14); }
 .insp-stats {
@@ -213,7 +273,7 @@
 .insp-cell .lbl { color: var(--muted); }
 .insp-cell .val { font-weight: 700; margin-top: 1px; white-space: nowrap; }
 .stat-up { color: #10b981; font-weight: 700; font-size: 11px; margin-left: 2px; }
-.insp-perk { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.insp-perk { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .insp-spec-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .spec-btn {
   font-family: inherit;
@@ -241,6 +301,42 @@
 .spec-desc { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .insp-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .insp-actions .btn { padding: 7px 6px; overflow: hidden; text-overflow: ellipsis; }
+.enemy-insp-close {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.enemy-insp-close:hover { color: var(--fg); border-color: var(--primary); }
+.enemy-status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.enemy-status-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.enemy-status-tag.tag-slow { color: #06b6d4; border-color: rgba(6, 182, 212, 0.45); background: rgba(6, 182, 212, 0.12); }
+.enemy-status-tag.tag-brittle { color: #38bdf8; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
+.enemy-status-tag.tag-shred { color: #f59e0b; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
+.enemy-status-tag.tag-stun { color: #eab308; border-color: rgba(234, 179, 8, 0.5); background: rgba(234, 179, 8, 0.14); }
+.enemy-status-tag.tag-phase { color: #c084fc; border-color: rgba(168, 85, 247, 0.5); background: rgba(168, 85, 247, 0.14); }
+.enemy-status-tag.tag-expose { color: #e879f9; border-color: rgba(232, 121, 249, 0.45); background: rgba(232, 121, 249, 0.12); }
+.enemy-status-tag.tag-mark { color: #14b8a6; border-color: rgba(20, 184, 166, 0.5); background: rgba(20, 184, 166, 0.14); }
+.enemy-insp-counter { color: #10b981; }
 .legend {
   padding: 8px 12px;
   display: flex;

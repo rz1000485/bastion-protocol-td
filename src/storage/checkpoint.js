@@ -1,6 +1,7 @@
 import { COLS, ROWS, TILE, MAX_CORE_HP, TARGET_MODES } from "../config/constants.js";
 import { STAGES, MAPS } from "../data/stages.js";
 import { TOWER_DEFS } from "../data/towers.js";
+import { MUTATOR_MAP } from "../data/mutators.js";
 import { state, resetRuntimeStateFields } from "../core/state.js";
 import { uiHooks } from "../core/hooks.js";
 import {
@@ -17,18 +18,37 @@ export function isCheckpointEligible() {
 }
 
 export function saveCheckpoint() {
+  const maxCoreHp = Math.max(1, Math.min(MAX_CORE_HP, Math.floor(Number(state.maxCoreHp) || MAX_CORE_HP)));
+  const soldTowers = (state.runStats && Array.isArray(state.runStats.soldTowers))
+    ? state.runStats.soldTowers
+        .filter((st) => st && TOWER_DEFS[st.type])
+        .map((st) => ({
+          id: Number(st.id) || 0,
+          type: st.type,
+          level: Math.max(1, Math.min(3, Math.floor(Number(st.level) || 1))),
+          spec: st.spec || null,
+          kills: Math.max(0, Math.floor(Number(st.kills) || 0)),
+          totalDmg: Math.max(0, Number(st.totalDmg) || 0)
+        }))
+    : [];
+
   const payload = {
     version: 1,
     savedAt: Date.now(),
     mapId: state.mapId,
     wave: Math.max(0, Math.floor(Number(state.wave) || 0)),
     gold: Math.max(0, Math.floor(Number(state.gold) || 0)),
-    coreHp: Math.max(1, Math.min(MAX_CORE_HP, Math.floor(Number(state.coreHp) || MAX_CORE_HP))),
+    maxCoreHp,
+    coreHp: Math.max(1, Math.min(maxCoreHp, Math.floor(Number(state.coreHp) || maxCoreHp))),
+    coreShield: Math.max(0, Math.floor(Number(state.coreShield) || 0)),
+    maxCoreShield: Math.max(0, Math.floor(Number(state.maxCoreShield) || 0)),
     score: Math.max(0, Math.floor(Number(state.score) || 0)),
     kills: Math.max(0, Math.floor(Number(state.kills) || 0)),
-    speed: [1, 2, 3].includes(state.speed) ? state.speed : 1,
+    speed: state.speed === 3 ? 3 : state.speed === 2 ? 2 : 1,
     endless: !!state.endless,
     victoryShown: !!state.victoryShown,
+    activeMutators: Array.isArray(state.activeMutators) ? state.activeMutators.filter((id) => !!MUTATOR_MAP[id]) : [],
+    dailyChallengeKey: (typeof state.dailyChallengeKey === "string" && state.dailyChallengeKey) ? state.dailyChallengeKey : null,
     orbitalCd: Math.max(0, Number(state.orbitalCd) || 0),
     overdriveCd: Math.max(0, Number(state.overdriveCd) || 0),
     crystals: state.crystals.map((c) => ({
@@ -54,7 +74,8 @@ export function saveCheckpoint() {
       orbitalUsed: !!(state.runStats && state.runStats.orbitalUsed),
       totalDmg: state.runStats ? (state.runStats.totalDmg || 0) : 0,
       orbitalDmg: state.runStats ? (state.runStats.orbitalDmg || 0) : 0,
-      soldMvp: (state.runStats && state.runStats.soldMvp) ? { ...state.runStats.soldMvp } : null
+      soldMvp: (state.runStats && state.runStats.soldMvp) ? { ...state.runStats.soldMvp } : null,
+      soldTowers
     },
     runFlags: {
       weatherRadioShown: !!(state.runFlags && state.runFlags.weatherRadioShown),
@@ -97,6 +118,9 @@ export function restoreCheckpoint(cp = loadCheckpoint()) {
   const def = MAPS[cp.mapId];
   loadMap(def.id);
   resetRuntimeStateFields(def.startGold);
+
+  state.activeMutators = Array.isArray(cp.activeMutators) ? cp.activeMutators.filter((id) => !!MUTATOR_MAP[id]) : [];
+  state.dailyChallengeKey = (typeof cp.dailyChallengeKey === "string" && cp.dailyChallengeKey) ? cp.dailyChallengeKey : null;
 
   // Reconcile crystals and any hidden boost pads revealed by shattered golden crystals
   const savedMap = new Map();
@@ -167,12 +191,16 @@ export function restoreCheckpoint(cp = loadCheckpoint()) {
     });
   }
 
+  const maxCoreHp = Math.max(1, Math.min(MAX_CORE_HP, Math.floor(Number(cp.maxCoreHp) || MAX_CORE_HP)));
   state.gold = Math.max(0, Math.floor(Number(cp.gold) || 0));
-  state.coreHp = Math.max(1, Math.min(MAX_CORE_HP, Math.floor(Number(cp.coreHp) || MAX_CORE_HP)));
+  state.maxCoreHp = maxCoreHp;
+  state.coreHp = Math.max(1, Math.min(maxCoreHp, Math.floor(Number(cp.coreHp) || maxCoreHp)));
+  state.coreShield = Math.max(0, Math.floor(Number(cp.coreShield) || 0));
+  state.maxCoreShield = Math.max(0, Math.floor(Number(cp.maxCoreShield) || 0));
   state.wave = Math.max(0, Math.floor(Number(cp.wave) || 0));
   state.score = Math.max(0, Math.floor(Number(cp.score) || 0));
   state.kills = Math.max(0, Math.floor(Number(cp.kills) || 0));
-  state.speed = [1, 2, 3].includes(cp.speed) ? cp.speed : 1;
+  state.speed = cp.speed === 3 ? 3 : cp.speed === 2 ? 2 : 1;
   state.endless = !!cp.endless;
   state.victoryShown = !!cp.victoryShown;
   state.orbitalCd = Math.max(0, Number(cp.orbitalCd) || 0);
@@ -182,7 +210,19 @@ export function restoreCheckpoint(cp = loadCheckpoint()) {
     orbitalUsed: !!cp.runStats?.orbitalUsed,
     totalDmg: Math.max(0, Number(cp.runStats?.totalDmg) || 0),
     orbitalDmg: Math.max(0, Number(cp.runStats?.orbitalDmg) || 0),
-    soldMvp: (cp.runStats && cp.runStats.soldMvp && TOWER_DEFS[cp.runStats.soldMvp.type]) ? { ...cp.runStats.soldMvp } : null
+    soldMvp: (cp.runStats && cp.runStats.soldMvp && TOWER_DEFS[cp.runStats.soldMvp.type]) ? { ...cp.runStats.soldMvp } : null,
+    soldTowers: Array.isArray(cp.runStats?.soldTowers)
+      ? cp.runStats.soldTowers
+          .filter((st) => st && TOWER_DEFS[st.type])
+          .map((st) => ({
+            id: Number(st.id) || 0,
+            type: st.type,
+            level: Math.max(1, Math.min(3, Math.floor(Number(st.level) || 1))),
+            spec: (st.spec && TOWER_DEFS[st.type].specs && TOWER_DEFS[st.type].specs[st.spec]) ? st.spec : null,
+            kills: Math.max(0, Math.floor(Number(st.kills) || 0)),
+            totalDmg: Math.max(0, Number(st.totalDmg) || 0)
+          }))
+      : []
   };
   state.runFlags = {
     weatherRadioShown: !!cp.runFlags?.weatherRadioShown,

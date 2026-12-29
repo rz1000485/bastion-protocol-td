@@ -10,6 +10,7 @@ import { stepTowers } from "./towerSystem.js";
 import { stepOrbitalStrikes, stepBurnZones, stepProjectiles, stepVfx } from "./combatSystem.js";
 import { evaluateLoreUnlocks } from "./storySystem.js";
 import { evaluateMedals } from "./medalSystem.js";
+import { getCombinedMutatorEffects, recordMutatorAndDailyVictory } from "./mutatorSystem.js";
 
 export function stepSimulation(rawDt) {
   if (state.paused || state.gameOver) return;
@@ -56,7 +57,7 @@ export function stepSimulation(rawDt) {
     state.weatherActive = false;
     const clearBonus = 30 + state.wave * 10;
     state.gold += clearBonus;
-    state.score += clearBonus * 3;
+    state.score += Math.round(clearBonus * 3 * getCombinedMutatorEffects().scoreMult);
     recordBestScore(state.mapId, state.score);
     if (state.endless && state.wave > state.totalWaves) {
       recordEndlessWave(state.mapId, state.wave);
@@ -66,11 +67,13 @@ export function stepSimulation(rawDt) {
     if (state.wave === state.totalWaves && !state.endless && !state.victoryShown) {
       state.victoryShown = true;
       clearCheckpoint();
-      const earnedStars = state.coreHp === MAX_CORE_HP ? 3 : state.coreHp >= 12 ? 2 : 1;
+      const maxHp = state.maxCoreHp || MAX_CORE_HP;
+      const earnedStars = state.coreHp >= maxHp ? 3 : state.coreHp >= Math.ceil(maxHp * 0.6) ? 2 : 1;
       const prevStars = saveData.stars[state.mapId] || 0;
       if (earnedStars > prevStars) saveData.stars[state.mapId] = earnedStars;
       persistSave();
       evaluateLoreUnlocks();
+      recordMutatorAndDailyVictory(state.score);
       evaluateMedals({ campaignVictory: true });
       uiHooks.onStageVictoryStory(state.mapId, earnedStars, () => {
         uiHooks.onEndOverlay(true, earnedStars);

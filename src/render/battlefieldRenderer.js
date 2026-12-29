@@ -35,12 +35,14 @@ export function render() {
     }
   }
 
+  const previewFlow = !!(state.previewLanes || (state.wave === 0 && !state.waveActive));
+
   // Portal link lines
   for (const p of state.portals) {
     ctx.save();
     ctx.strokeStyle = p.color;
-    ctx.globalAlpha = 0.42;
-    ctx.lineWidth = 2;
+    ctx.globalAlpha = previewFlow ? 0.78 : 0.42;
+    ctx.lineWidth = previewFlow ? 2.4 : 2;
     ctx.setLineDash([6, 6]);
     ctx.beginPath(); ctx.moveTo(p.inX, p.inY); ctx.lineTo(p.outX, p.outY); ctx.stroke();
     ctx.setLineDash([]);
@@ -48,9 +50,13 @@ export function render() {
   }
 
   // Flow chevrons
-  ctx.fillStyle = palette.pathDash;
+  ctx.fillStyle = previewFlow
+    ? (palette.isLight ? "rgba(14, 116, 144, 0.76)" : "rgba(56, 189, 248, 0.76)")
+    : palette.pathDash;
+  const flowSpeed = previewFlow ? 58 : 28;
+  const flowStep = previewFlow ? 46 : 64;
   for (const pts of state.pathsPx) {
-    const offset = (state.time * 28) % 64;
+    const offset = (state.time * flowSpeed) % flowStep;
     for (let i = 0; i < pts.length - 1; i++) {
       if (pts[i + 1].teleport) continue;
       const a = pts[i];
@@ -58,12 +64,14 @@ export function render() {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
       const ang = Math.atan2(dy, dx);
-      for (let d = offset; d < len - 12; d += 64) {
+      for (let d = offset; d < len - 12; d += flowStep) {
         ctx.save();
         ctx.translate(a.x + (dx / len) * d, a.y + (dy / len) * d);
         ctx.rotate(ang);
-        ctx.beginPath(); ctx.moveTo(5, 0); ctx.lineTo(-4, -5); ctx.lineTo(-2, 0); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
+        const s = previewFlow ? 1.25 : 1;
+        ctx.beginPath(); ctx.moveTo(5 * s, 0); ctx.lineTo(-4 * s, -5 * s); ctx.lineTo(-2 * s, 0); ctx.lineTo(-4 * s, 5 * s); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
     }
@@ -127,12 +135,12 @@ export function render() {
     for (const [px, py, tag] of [[p.inX, p.inY, `${p.label}入`], [p.outX, p.outY, `${p.label}出`]]) {
       ctx.save();
       ctx.translate(px, py);
-      ctx.strokeStyle = p.color; ctx.lineWidth = 2.6;
+      ctx.strokeStyle = p.color; ctx.lineWidth = previewFlow ? 3.2 : 2.6;
       ctx.rotate(state.time * (tag.endsWith("入") ? 2.4 : -2.4));
       ctx.setLineDash([8, 5]);
-      ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, previewFlow ? 21 : 19, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = p.color; ctx.globalAlpha = 0.22;
+      ctx.fillStyle = p.color; ctx.globalAlpha = previewFlow ? 0.34 : 0.22;
       ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
       ctx.fillStyle = "#ffffff";
@@ -164,12 +172,36 @@ export function render() {
     }
     ctx.fillStyle = "rgba(16, 185, 129, 0.18)";
     ctx.beginPath(); ctx.arc(cx, cy, 24 * (1 + Math.sin(state.time * 3) * 0.08), 0, Math.PI * 2); ctx.fill();
+    if (state.coreShield > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.65 + Math.sin(state.time * 5) * 0.2;
+      ctx.fillStyle = "rgba(34, 211, 238, 0.14)";
+      ctx.strokeStyle = "#22d3ee";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.translate(cx, cy);
+      ctx.rotate(state.time * 1.4);
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     ctx.fillStyle = palette.coreColor; ctx.strokeStyle = "#d1fae5"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 12px ui-sans-serif, system-ui, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(`${state.coreHp}`, cx, cy + 0.5);
+    if (state.coreShield > 0) {
+      ctx.fillStyle = "rgba(8, 47, 73, 0.88)";
+      ctx.fillRect(cx - 14, cy - 29, 28, 13);
+      ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 1.2;
+      ctx.strokeRect(cx - 14, cy - 29, 28, 13);
+      ctx.fillStyle = "#67e8f9";
+      ctx.font = "bold 10px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillText(`+${state.coreShield}`, cx, cy - 22);
+    }
   }
 
   // Placement ticks
@@ -249,6 +281,18 @@ export function render() {
       ctx.beginPath(); ctx.arc(st.x, st.y, curStats.range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.setLineDash([]);
 
+      if (curStats.auraRange) {
+        ctx.save();
+        ctx.fillStyle = "rgba(20, 184, 166, 0.08)";
+        ctx.strokeStyle = "#14b8a6";
+        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.85;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.arc(st.x, st.y, curStats.auraRange, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
       const bx = st.gx * TILE + 4;
       const by = st.gy * TILE + 4;
       const bw = TILE - 8;
@@ -267,6 +311,33 @@ export function render() {
 
   for (const t of state.towers) drawTowerSprite(ctx, t, 1);
   for (const e of state.enemies) drawEnemy(ctx, e);
+
+  if (state.selectedEnemyId) {
+    const selE = state.enemies.find((e) => !e.dead && e.id === state.selectedEnemyId);
+    if (selE) {
+      const r = selE.radius + 9;
+      const b = 6;
+      ctx.save();
+      ctx.translate(selE.x, selE.y);
+      ctx.save();
+      ctx.rotate(state.time * 2.2);
+      ctx.strokeStyle = "#f43f5e";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(0, 0, r + 3, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-r, -r + b); ctx.lineTo(-r, -r); ctx.lineTo(-r + b, -r);
+      ctx.moveTo(r - b, -r); ctx.lineTo(r, -r); ctx.lineTo(r, -r + b);
+      ctx.moveTo(-r, r - b); ctx.lineTo(-r, r); ctx.lineTo(-r + b, r);
+      ctx.moveTo(r - b, r); ctx.lineTo(r, r); ctx.lineTo(r, r - b);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   // Projectiles
   for (const p of state.projectiles) {
@@ -387,7 +458,8 @@ export function render() {
     const cx = gx * TILE + TILE / 2;
     const cy = gy * TILE + TILE / 2;
     const boosted = valid && state.grid[gy][gx] === 3;
-    const baseRange = TOWER_DEFS[state.selectedBuild].levels[0].range;
+    const baseStats = TOWER_DEFS[state.selectedBuild].levels[0];
+    const baseRange = baseStats.range;
     const range = Math.round(baseRange * (boosted ? 1.15 : 1));
     ctx.fillStyle = valid ? (boosted ? "rgba(245, 158, 11, 0.16)" : "rgba(16, 185, 129, 0.12)") : "rgba(239, 68, 68, 0.14)";
     ctx.strokeStyle = valid ? (boosted ? "#fbbf24" : palette.tickValid) : palette.tickBad;
@@ -395,19 +467,38 @@ export function render() {
     ctx.setLineDash([5, 5]);
     ctx.beginPath(); ctx.arc(cx, cy, range, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.setLineDash([]);
+    if (baseStats.auraRange) {
+      ctx.save();
+      ctx.fillStyle = valid ? "rgba(20, 184, 166, 0.08)" : "rgba(239, 68, 68, 0.06)";
+      ctx.strokeStyle = valid ? "#14b8a6" : palette.tickBad;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(cx, cy, baseStats.auraRange, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     drawTowerSprite(ctx, { type: state.selectedBuild, x: cx, y: cy, level: 1, boosted, angle: 0, recoil: 0 }, valid ? 0.85 : 0.45);
   } else if (!state.selectedBuild && !state.orbitalMode && state.hoverTile) {
     const [gx, gy] = state.hoverTile;
     const ht = state.towers.find((t) => t.gx === gx && t.gy === gy);
     if (ht && ht.id !== state.selectedTowerId) {
+      const htStats = getTowerStats(ht);
       ctx.save();
       ctx.globalAlpha = 0.32;
       ctx.strokeStyle = TOWER_DEFS[ht.type].color;
       ctx.lineWidth = 1.3;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(ht.x, ht.y, getTowerStats(ht).range, 0, Math.PI * 2);
+      ctx.arc(ht.x, ht.y, htStats.range, 0, Math.PI * 2);
       ctx.stroke();
+      if (htStats.auraRange) {
+        ctx.strokeStyle = "#14b8a6";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(ht.x, ht.y, htStats.auraRange, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
       ctx.restore();
     }

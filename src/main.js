@@ -6,10 +6,13 @@ import {
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
   FINALE_SCENE,
+  ACT3_FINALE_SCENE,
   STAGE_STORIES,
   LORE_ARCHIVES
 } from "./data/story.js";
 import { MEDAL_DEFS } from "./data/medals.js";
+import { TECH_NODES } from "./data/techTree.js";
+import { MUTATOR_DEFS } from "./data/mutators.js";
 import { state, resetRuntimeStateFields } from "./core/state.js";
 import { registerUiHooks } from "./core/hooks.js";
 import { sound } from "./audio/SoundEngine.js";
@@ -34,8 +37,8 @@ import {
   getRecommendedBootStageId
 } from "./storage/checkpoint.js";
 import { encodeSaveCode, importSaveCode } from "./storage/saveCode.js";
-import { buildMapGrid, loadMap, resetGame } from "./systems/mapSystem.js";
-import { getStageWaves, startNextWave } from "./systems/waveSystem.js";
+import { buildMapGrid, loadMap, applyPreBattleLoadout, resetGame } from "./systems/mapSystem.js";
+import { getStageWaves, startNextWave, getWaveIntel, canCallWaveEarly, getEarlyWaveBonus } from "./systems/waveSystem.js";
 import { damageCrystal } from "./systems/crystalSystem.js";
 import { spawnEnemy, damageEnemy } from "./systems/enemySystem.js";
 import {
@@ -45,6 +48,7 @@ import {
   getTowerNextLevelStats,
   getTowerSpecPreviewStats,
   getRunTelemetrySummary,
+  getTowerDamageBreakdown,
   upgradeTower,
   specializeTower,
   cycleTargetMode,
@@ -54,6 +58,8 @@ import { triggerOrbitalStrike, triggerOverdrive } from "./systems/combatSystem.j
 import { stepSimulation } from "./systems/simulation.js";
 import { evaluateLoreUnlocks } from "./systems/storySystem.js";
 import { evaluateMedals } from "./systems/medalSystem.js";
+import { getActiveTechEffects, getAvailableTechStars } from "./systems/techSystem.js";
+import { getDailyChallengeSpec, getCombinedMutatorEffects } from "./systems/mutatorSystem.js";
 import { initTheme, syncThemePalette, toggleTheme } from "./render/palette.js";
 import { initCanvas, resizeCanvas } from "./render/canvasUtils.js";
 import { render } from "./render/battlefieldRenderer.js";
@@ -66,7 +72,7 @@ import { showToast } from "./ui/toast.js";
 import { clearModalPause } from "./ui/modalPause.js";
 import { updateUI, showEndOverlay } from "./ui/hud.js";
 import { buildStageModalCards, openStageModal, closeStageModal } from "./ui/stageModal.js";
-import { renderCodexModal, switchCodexTab, openCodexModal, closeCodexModal } from "./ui/codexModal.js";
+import { renderCodexModal, switchCodexTab, openCodexModal, openTechModal, closeCodexModal } from "./ui/codexModal.js";
 import { enqueueRadio, clearRadioQueue } from "./ui/radioBanner.js";
 import {
   playStoryScenes,
@@ -96,6 +102,10 @@ registerUiHooks({
   onResetDom: () => {
     clearModalPause();
     clearRadioQueue();
+    state.waveIntelOpen = false;
+    if (els.waveIntelPop) els.waveIntelPop.classList.add("hidden");
+    if (els.enemyInspPanel) els.enemyInspPanel.classList.add("hidden");
+    if (els.endDmgChart) els.endDmgChart.classList.add("hidden");
     if (els.endOverlay) els.endOverlay.classList.add("hidden");
     if (els.stageModal) els.stageModal.classList.add("hidden");
     if (els.codexModal) els.codexModal.classList.add("hidden");
@@ -126,15 +136,17 @@ function loop(ts) {
 
 if (typeof window !== "undefined") {
   window.BastionGame = {
-    state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, MEDAL_DEFS, saveData,
-    CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, FINALE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
-    buildMapGrid, loadMap, resetGame, startNextWave, getStageWaves,
+    state, STAGES, MAPS, TOWER_DEFS, ENEMY_DEFS, MEDAL_DEFS, TECH_NODES, MUTATOR_DEFS, saveData,
+    CHARACTERS, PROLOGUE_SCENE, EPILOGUE_SCENE, FINALE_SCENE, ACT3_FINALE_SCENE, STAGE_STORIES, LORE_ARCHIVES,
+    buildMapGrid, loadMap, applyPreBattleLoadout, resetGame, startNextWave, getStageWaves,
+    getWaveIntel, canCallWaveEarly, getEarlyWaveBonus,
     canPlaceTower, placeTower, getTowerStats, getTowerNextLevelStats, getTowerSpecPreviewStats,
-    getRunTelemetrySummary, upgradeTower, specializeTower, cycleTargetMode, sellTower,
+    getRunTelemetrySummary, getTowerDamageBreakdown, upgradeTower, specializeTower, cycleTargetMode, sellTower,
     spawnEnemy, damageEnemy, damageCrystal, triggerOrbitalStrike, triggerOverdrive,
+    getActiveTechEffects, getAvailableTechStars, getDailyChallengeSpec, getCombinedMutatorEffects,
     stepSimulation, render, renderMiniMap, renderEnemyPortrait, renderMedalEmblem,
     renderCharacterAvatar, renderStoryBannerArt, syncThemePalette, toggleTheme,
-    openStageModal, closeStageModal, openCodexModal, closeCodexModal,
+    openStageModal, closeStageModal, openCodexModal, openTechModal, closeCodexModal,
     switchCodexTab, renderCodexModal, getUnlockedCount,
     getUnlockedStoryCount, getTotalStoryCount, evaluateLoreUnlocks,
     getUnlockedMedalCount, getTotalMedalCount, evaluateMedals,
@@ -163,6 +175,7 @@ if (bootCheckpoint && restoreCheckpoint(bootCheckpoint)) {
   const bootDef = MAPS[bootStageId] || STAGES[0];
   loadMap(bootDef.id);
   resetRuntimeStateFields(bootDef.startGold);
+  applyPreBattleLoadout(bootDef.startGold);
   bindEvents();
   updateUI();
   render();

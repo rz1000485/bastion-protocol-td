@@ -4,6 +4,7 @@ import { uiHooks } from "../core/hooks.js";
 import { sound } from "../audio/SoundEngine.js";
 import { saveData } from "../storage/saveManager.js";
 import { triggerWaveStoryComms } from "./storySystem.js";
+import { getCombinedMutatorEffects } from "./mutatorSystem.js";
 
 export function getStageWaves(stageIndex, totalWaves) {
   const waves = [];
@@ -11,6 +12,7 @@ export function getStageWaves(stageIndex, totalWaves) {
   const hasShielder = stageIndex >= 3;
   const hasPhantom = stageIndex >= 8;
   const hasHarbinger = stageIndex >= 9;
+  const hasOverlord = stageIndex >= 12;
   const hasMidBoss = totalWaves >= 12 || stageIndex >= 3;
   const midWave = Math.ceil(totalWaves / 2);
 
@@ -30,6 +32,7 @@ export function getStageWaves(stageIndex, totalWaves) {
       if (hasSplitter) list.push({ type: "sprinter", count: 4 + stageIndex, gap: 0.5 });
       if (hasPhantom) list.push({ type: "phantom", count: 4 + (stageIndex - 8), gap: 0.72 });
     } else if (w === totalWaves) {
+      if (hasOverlord) list.push({ type: "overlord", count: stageIndex >= 15 ? 2 : 1, gap: 2.8 });
       const bossCount = stageIndex >= 11 ? 4 : stageIndex >= 6 ? 3 : stageIndex >= 2 ? 2 : 1;
       list.push({ type: "titan", count: bossCount, gap: 2.2 });
       if (hasHarbinger) list.push({ type: "harbinger", count: 3 + (stageIndex - 9), gap: 1.2 });
@@ -40,6 +43,7 @@ export function getStageWaves(stageIndex, totalWaves) {
       list.push({ type: "mender", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
       list.push({ type: "sprinter", count: 10 + stageIndex, gap: 0.34 });
     } else if (hasMidBoss && w === midWave) {
+      if (stageIndex >= 14) list.push({ type: "overlord", count: 1, gap: 2.6 });
       list.push({ type: "titan", count: stageIndex >= 10 ? 3 : stageIndex >= 6 ? 2 : 1, gap: 1.8 });
       if (hasHarbinger) list.push({ type: "harbinger", count: 2 + (stageIndex - 9), gap: 1.3 });
       list.push({ type: "bastion", count: 3 + Math.floor(stageIndex * 0.7), gap: 0.95 });
@@ -71,6 +75,9 @@ export function getWaveRecipe(waveNum) {
   }
   const extra = waveNum - state.totalWaves;
   const recipe = [];
+  if (extra >= 4 && (waveNum % 6 === 0 || extra % 4 === 0)) {
+    recipe.push({ type: "overlord", count: Math.min(3, Math.floor(extra / 4)), gap: 2.6 });
+  }
   if (waveNum % 5 === 0 || extra % 3 === 0) {
     recipe.push({ type: "titan", count: Math.min(5, 1 + Math.floor(extra / 3)), gap: 1.9 });
   }
@@ -98,14 +105,51 @@ export function describeWave(waveNum) {
   return `下一波：${recipe.map((g) => `${saveData.seenEnemies[g.type] ? ENEMY_DEFS[g.type].name : "未知敌军"}×${g.count}`).join("、")}`;
 }
 
+export function canCallWaveEarly() {
+  return Boolean(!state.gameOver && state.waveActive && state.spawnQueue.length === 0 && (state.wave < state.totalWaves || state.endless));
+}
+
+export function getEarlyWaveBonus() {
+  return 25 + Math.min(55, state.enemies.length * 5 + state.wave * 2);
+}
+
+export function getWaveIntel(waveNum) {
+  const w = Math.max(1, waveNum);
+  const recipe = getWaveRecipe(w);
+  const hpMult = waveHpMultiplier(w);
+  const mut = getCombinedMutatorEffects();
+  return recipe.map((g) => {
+    const def = ENEMY_DEFS[g.type];
+    const known = Boolean(saveData.seenEnemies[g.type]);
+    const hp = Math.round(def.hp * hpMult * mut.hpMult);
+    const baseShield = def.shield ? Math.round(def.shield * hpMult) : 0;
+    const shield = baseShield + Math.round(hp * mut.extraShieldRatio);
+    return {
+      type: g.type,
+      known,
+      name: known ? def.name : "未知敌军",
+      role: known ? def.role : "未收录单位",
+      count: g.count,
+      hp,
+      shield,
+      armor: def.armor + mut.extraArmor,
+      speed: Math.round(def.speed * mut.speedMult),
+      color: known ? def.color : "#64748b",
+      trait: known ? def.trait : "首次在战场遭遇后自动收录详细弱点情报",
+      counter: known ? def.counter : "保持防线火力覆盖"
+    };
+  });
+}
+
 export function startNextWave(allowEarlyBonus) {
   if (state.gameOver) return false;
-  if (state.waveActive && state.spawnQueue.length > 0) return false;
-  if (state.waveActive && !allowEarlyBonus) return false;
-  if (state.waveActive && state.spawnQueue.length === 0) {
-    const bonus = 25;
+  if (!state.waveActive && state.victoryShown && !state.endless) return false;
+  if (state.waveActive && (!allowEarlyBonus || !canCallWaveEarly())) return false;
+  const mut = getCombinedMutatorEffects();
+  if (state.waveActive) {
+    const bonus = getEarlyWaveBonus();
     state.gold += bonus;
-    state.score += bonus * 2;
+    state.score += Math.round(bonus * 2 * mut.scoreMult);
     uiHooks.onToast(`提前迎战奖励 +${bonus}g`);
   }
   state.wave += 1;
@@ -114,16 +158,18 @@ export function startNextWave(allowEarlyBonus) {
   const queue = [];
   let laneIdx = 0;
   for (const group of recipe) {
+    const delay = +(group.gap * mut.gapMult).toFixed(3);
     for (let i = 0; i < group.count; i++) {
-      queue.push({ type: group.type, delay: group.gap, pathIndex: laneIdx % state.pathsPx.length });
+      queue.push({ type: group.type, delay, pathIndex: laneIdx % state.pathsPx.length });
       laneIdx++;
     }
   }
   state.spawnQueue = queue;
   state.spawnTimer = 0.1;
   sound.play("wave");
-  const hasBoss = recipe.some((g) => g.type === "titan");
-  uiHooks.onToast(hasBoss ? `警报：第 ${state.wave} 波出现泰坦领主！` : `第 ${state.wave} 波开始`);
+  const hasOverlord = recipe.some((g) => g.type === "overlord");
+  const hasBoss = hasOverlord || recipe.some((g) => g.type === "titan");
+  uiHooks.onToast(hasBoss ? `警报：第 ${state.wave} 波出现${hasOverlord ? "深渊主宰" : "泰坦领主"}！` : `第 ${state.wave} 波开始`);
   triggerWaveStoryComms(state.mapId, state.wave);
   uiHooks.onUiUpdate();
   return true;

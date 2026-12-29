@@ -1,9 +1,11 @@
-import { COLS, ROWS, TILE } from "../config/constants.js";
+import { COLS, ROWS, TILE, MAX_CORE_HP } from "../config/constants.js";
 import { STAGES, MAPS } from "../data/stages.js";
 import { state, resetRuntimeStateFields } from "../core/state.js";
 import { uiHooks } from "../core/hooks.js";
 import { initWeatherFlakes } from "./weatherSystem.js";
 import { saveData, persistSave, clearCheckpoint } from "../storage/saveManager.js";
+import { getActiveTechEffects } from "./techSystem.js";
+import { getCombinedMutatorEffects } from "./mutatorSystem.js";
 
 export function buildMapGrid(stageDef) {
   const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -120,13 +122,26 @@ export function loadMap(mapId) {
   state.weatherTimer = state.weatherType === "blizzard" ? 14 : state.weatherType === "ionstorm" ? 12 : state.weatherType === "voidstorm" ? 13 : 999;
   state.weatherFlakes = initWeatherFlakes(state.weatherType);
   uiHooks.onMapLoaded(def.id);
+  return def;
 }
 
-export function resetGame(mapId) {
-  const targetDef = MAPS[mapId || state.mapId] || STAGES[0];
+export function applyPreBattleLoadout(baseStartGold) {
+  const tech = getActiveTechEffects();
+  const mut = getCombinedMutatorEffects();
+  state.gold = Math.max(50, Math.round((baseStartGold + tech.startGoldBonus) * mut.startGoldMult));
+  state.maxCoreHp = Math.min(MAX_CORE_HP, mut.coreHpCap || MAX_CORE_HP);
+  state.coreHp = state.maxCoreHp;
+  state.maxCoreShield = Math.max(0, Math.floor((tech.coreShield || 0) * (mut.coreShieldMult ?? 1)));
+  state.coreShield = state.maxCoreShield;
+}
+
+export function resetGame(mapId, options = {}) {
+  state.dailyChallengeKey = options.dailyKey ? String(options.dailyKey) : null;
+  state.activeMutators = Array.isArray(options.mutators) ? [...options.mutators] : [];
   clearCheckpoint();
-  loadMap(targetDef.id);
+  const targetDef = loadMap(mapId || state.mapId);
   resetRuntimeStateFields(targetDef.startGold);
+  applyPreBattleLoadout(targetDef.startGold);
   uiHooks.onResetDom();
   uiHooks.onUiUpdate();
   uiHooks.onRender();

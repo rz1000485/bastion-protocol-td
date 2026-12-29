@@ -4,6 +4,7 @@ import {
   PROLOGUE_SCENE,
   EPILOGUE_SCENE,
   FINALE_SCENE,
+  ACT3_FINALE_SCENE,
   STAGE_STORIES,
   EVENT_RADIOS,
   LORE_ARCHIVES
@@ -94,6 +95,15 @@ export function markFinaleSeen() {
   persistSave();
   evaluateLoreUnlocks();
   uiHooks.onUiUpdate();
+}
+
+export function markAct3FinaleSeen() {
+  const st = ensureStorySaveShape();
+  st.act3FinaleSeen = true;
+  persistSave();
+  evaluateLoreUnlocks();
+  uiHooks.onUiUpdate();
+  uiHooks.onCodexRefresh();
 }
 
 export function formatStoryLineText(text) {
@@ -191,17 +201,29 @@ export function getStoryArchiveData() {
         hint: "通关第 8 关「终焉星环」后解锁"
       });
     }
+    if (s.id === "stage12") {
+      theaterItems.push({
+        key: "finale",
+        title: FINALE_SCENE.title,
+        badge: "大终章",
+        unlocked: !!st.finaleSeen,
+        canBriefing: false,
+        canDebriefing: false,
+        hint: "通关第 12 关「母巢王座」后解锁"
+      });
+    }
+    if (s.id === "stage16") {
+      theaterItems.push({
+        key: "act3_finale",
+        title: ACT3_FINALE_SCENE.title,
+        badge: "第三幕终章",
+        unlocked: Boolean(st.act3FinaleSeen || (saveData.stars.stage16 || 0) > 0),
+        canBriefing: false,
+        canDebriefing: false,
+        hint: "通关第 16 关「深渊母核」后解锁"
+      });
+    }
   }
-
-  theaterItems.push({
-    key: "finale",
-    title: FINALE_SCENE.title,
-    badge: "大终章",
-    unlocked: !!st.finaleSeen,
-    canBriefing: false,
-    canDebriefing: false,
-    hint: "通关第 12 关「母巢王座」后解锁"
-  });
 
   const loreItems = LORE_ARCHIVES.map((item) => ({
     ...item,

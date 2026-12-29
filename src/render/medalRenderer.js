@@ -158,6 +158,9 @@ function drawMedalIcon(ctx, icon, color) {
       ctx.moveTo(0, 0);
       ctx.lineTo(6.5, -6.5);
       ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 1.8, 0, Math.PI * 2);
+      ctx.fill();
       break;
     }
     case "crosshair": {
@@ -220,8 +223,8 @@ function drawMedalIcon(ctx, icon, color) {
       ctx.stroke();
       break;
     }
+    case "omega":
     default: {
-      // omega
       ctx.beginPath();
       ctx.arc(0, -1, 7.5, Math.PI * 0.78, Math.PI * 0.22, false);
       ctx.stroke();

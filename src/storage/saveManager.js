@@ -3,6 +3,7 @@ import { STAGES, MAPS } from "../data/stages.js";
 import { ENEMY_DEFS } from "../data/enemies.js";
 import { LORE_ARCHIVES } from "../data/story.js";
 import { MEDAL_DEFS } from "../data/medals.js";
+import { TECH_NODES } from "../data/techTree.js";
 
 let memoryCheckpointRaw = null;
 
@@ -11,10 +12,24 @@ function createEmptyStorySave() {
     prologueSeen: false,
     epilogueSeen: false,
     finaleSeen: false,
+    act3FinaleSeen: false,
     seenBriefings: {},
     seenDebriefings: {},
     unlockedLore: {}
   };
+}
+
+function sanitizeTechSave(rawTech) {
+  const src = rawTech && typeof rawTech === "object" ? rawTech : {};
+  const out = {};
+  for (const node of TECH_NODES) {
+    if (!Object.prototype.hasOwnProperty.call(src, node.id)) continue;
+    const val = Number(src[node.id]);
+    out[node.id] = Number.isFinite(val)
+      ? Math.max(0, Math.min(node.maxRank, Math.floor(val)))
+      : 0;
+  }
+  return out;
 }
 
 export const saveData = {
@@ -24,6 +39,12 @@ export const saveData = {
   seenEnemies: {},
   enemyKills: {},
   medals: {},
+  tech: {},
+  techDisabled: false,
+  dailyClears: 0,
+  dailyBestScore: 0,
+  lastDailyClearKey: "",
+  contractClears: 0,
   lastStageId: "stage1",
   story: createEmptyStorySave()
 };
@@ -35,6 +56,7 @@ export function ensureStorySaveShape() {
   saveData.story.prologueSeen = !!saveData.story.prologueSeen;
   saveData.story.epilogueSeen = !!saveData.story.epilogueSeen;
   saveData.story.finaleSeen = !!saveData.story.finaleSeen;
+  saveData.story.act3FinaleSeen = !!saveData.story.act3FinaleSeen;
   if (!saveData.story.seenBriefings || typeof saveData.story.seenBriefings !== "object") {
     saveData.story.seenBriefings = {};
   }
@@ -54,6 +76,12 @@ export function ensureSaveCollections() {
   if (!saveData.seenEnemies || typeof saveData.seenEnemies !== "object") saveData.seenEnemies = {};
   if (!saveData.enemyKills || typeof saveData.enemyKills !== "object") saveData.enemyKills = {};
   if (!saveData.medals || typeof saveData.medals !== "object") saveData.medals = {};
+  saveData.tech = sanitizeTechSave(saveData.tech);
+  saveData.techDisabled = !!saveData.techDisabled;
+  saveData.dailyClears = Math.max(0, Math.floor(Number(saveData.dailyClears) || 0));
+  saveData.dailyBestScore = Math.max(0, Math.floor(Number(saveData.dailyBestScore) || 0));
+  saveData.lastDailyClearKey = typeof saveData.lastDailyClearKey === "string" ? saveData.lastDailyClearKey : "";
+  saveData.contractClears = Math.max(0, Math.floor(Number(saveData.contractClears) || 0));
   if (!saveData.lastStageId || !MAPS[saveData.lastStageId]) saveData.lastStageId = "stage1";
   ensureStorySaveShape();
 }
@@ -71,12 +99,19 @@ export function loadSave() {
           saveData.seenEnemies = parsed.seenEnemies && typeof parsed.seenEnemies === "object" ? parsed.seenEnemies : {};
           saveData.enemyKills = parsed.enemyKills && typeof parsed.enemyKills === "object" ? parsed.enemyKills : {};
           saveData.medals = parsed.medals && typeof parsed.medals === "object" ? parsed.medals : {};
+          saveData.tech = parsed.tech && typeof parsed.tech === "object" ? parsed.tech : {};
+          saveData.techDisabled = !!parsed.techDisabled;
+          saveData.dailyClears = Math.max(0, Math.floor(Number(parsed.dailyClears) || 0));
+          saveData.dailyBestScore = Math.max(0, Math.floor(Number(parsed.dailyBestScore) || 0));
+          saveData.lastDailyClearKey = typeof parsed.lastDailyClearKey === "string" ? parsed.lastDailyClearKey : "";
+          saveData.contractClears = Math.max(0, Math.floor(Number(parsed.contractClears) || 0));
           saveData.lastStageId = (parsed.lastStageId && MAPS[parsed.lastStageId]) ? parsed.lastStageId : "stage1";
           const st = parsed.story && typeof parsed.story === "object" ? parsed.story : {};
           saveData.story = {
             prologueSeen: !!st.prologueSeen,
             epilogueSeen: !!st.epilogueSeen,
             finaleSeen: !!st.finaleSeen,
+            act3FinaleSeen: !!st.act3FinaleSeen,
             seenBriefings: st.seenBriefings && typeof st.seenBriefings === "object" ? st.seenBriefings : {},
             seenDebriefings: st.seenDebriefings && typeof st.seenDebriefings === "object" ? st.seenDebriefings : {},
             unlockedLore: st.unlockedLore && typeof st.unlockedLore === "object" ? st.unlockedLore : {}
@@ -130,6 +165,12 @@ export function clearSaveData() {
   saveData.seenEnemies = {};
   saveData.enemyKills = {};
   saveData.medals = {};
+  saveData.tech = {};
+  saveData.techDisabled = false;
+  saveData.dailyClears = 0;
+  saveData.dailyBestScore = 0;
+  saveData.lastDailyClearKey = "";
+  saveData.contractClears = 0;
   saveData.lastStageId = "stage1";
   saveData.story = createEmptyStorySave();
   clearCheckpoint();
@@ -189,12 +230,13 @@ export function getUnlockedStoryCount() {
   }
   if (st.epilogueSeen) theater += 1;
   if (st.finaleSeen) theater += 1;
+  if (st.act3FinaleSeen) theater += 1;
   const lore = LORE_ARCHIVES.filter((item) => !!st.unlockedLore[item.id]).length;
   return theater + lore;
 }
 
 export function getTotalStoryCount() {
-  return 3 + STAGES.length + LORE_ARCHIVES.length;
+  return 4 + STAGES.length + LORE_ARCHIVES.length;
 }
 
 export function getUnlockedMedalCount() {

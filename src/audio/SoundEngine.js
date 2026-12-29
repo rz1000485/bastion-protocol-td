@@ -96,6 +96,9 @@ export class SoundEngine {
       case "specialize": if (this.canPlay("specialize", 120)) { this.tone(523, 784, 0.12, "triangle", 0.065); setTimeout(() => this.ctx && !this.muted && this.tone(784, 1174, 0.18, "sine", 0.06), 80); } break;
       case "overdrive": if (this.canPlay("overdrive", 250)) { this.tone(330, 660, 0.16, "sawtooth", 0.05); setTimeout(() => this.ctx && !this.muted && this.tone(660, 990, 0.22, "triangle", 0.06), 95); } break;
       case "medal": if (this.canPlay("medal", 320)) { this.tone(587, 880, 0.13, "triangle", 0.06); setTimeout(() => this.ctx && !this.muted && this.tone(880, 1318, 0.22, "sine", 0.065), 95); } break;
+      case "beacon": if (this.canPlay("beacon", 90)) { this.tone(740, 1180, 0.16, "sine", 0.055); this.tone(1480, 1760, 0.12, "triangle", 0.03); } break;
+      case "tech": if (this.canPlay("tech", 60)) { this.tone(520, 780, 0.11, "triangle", 0.055); this.tone(780, 1040, 0.15, "sine", 0.05); } break;
+      case "shieldHit": if (this.canPlay("shieldHit", 70)) { this.tone(620, 340, 0.12, "sine", 0.065); this.tone(940, 520, 0.09, "triangle", 0.04); } break;
     }
   }
 }

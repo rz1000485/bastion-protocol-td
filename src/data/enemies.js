@@ -8,10 +8,25 @@ export const ENEMY_DEFS = {
   splitter: { id: "splitter", name: "裂殖母虫",   role: "分裂增殖异虫", hp: 190,  shield: 0,   speed: 58,  armor: 3,  reward: 22,  coreDmg: 2, radius: 15, color: "#ca8a04", trait: "死亡时原地分裂为 2 只次级斥候（赏金 5g，移速 98 / 114，沿当前路径继续推进）。", counter: "在迫击炮（尤其是 Lv.3 灼烧余烬）与霜脉覆盖区集中歼灭。" },
   titan:     { id: "titan",     name: "泰坦领主",   role: "巨型攻城首领", hp: 1350, shield: 0,   speed: 38,  armor: 14, reward: 120, coreDmg: 5, radius: 22, color: "#991b1b", trait: "14 点重甲、减速上限 25%、眩晕上限 0.3s，突破防线直接扣除 5 点核心！", counter: "增幅台电磁炮 + Lv.3 霜脉脆化(+15%) + Lv.3 机炮削甲 + 轨道轰炸集火。" },
   phantom:   { id: "phantom",   name: "相位潜行者", role: "高维闪烁刺客", hp: 155,  shield: 45,  speed: 112, armor: 2,  reward: 24,  coreDmg: 2, radius: 12, color: "#a855f7", trait: "周期性进入 1.6s 相位潜行（移速+20%，闪避 55% 非真伤火力）。", counter: "光棱聚焦塔可直接破除并封锁其潜行，电弧磁暴塔与电磁炮真伤亦可无视闪避。" },
-  harbinger: { id: "harbinger", name: "裂隙督军",   role: "重装护盾统领", hp: 460,  shield: 220, speed: 46,  armor: 11, reward: 48,  coreDmg: 3, radius: 18, color: "#ec4899", trait: "11 点重甲与厚重护盾，每 2.6s 释放 100px 相位脉冲，为周围友军充能护盾并缩短减速/削甲。", counter: "光棱奇点束、磁暴超载核或电磁炮集火破盾，优先将高伤塔瞄准设为「最强」。" }
+  harbinger: { id: "harbinger", name: "裂隙督军",   role: "重装护盾统领", hp: 460,  shield: 220, speed: 46,  armor: 11, reward: 48,  coreDmg: 3, radius: 18, color: "#ec4899", trait: "11 点重甲与厚重护盾，每 2.6s 释放 100px 相位脉冲，为周围友军充能护盾并缩短减速/削甲。", counter: "光棱奇点束、磁暴超载核或电磁炮集火破盾，优先将高伤塔瞄准设为「最强」。" },
+  overlord: {
+    id: "overlord",
+    name: "深渊主宰",
+    role: "母星终焉首领",
+    hp: 2200,
+    shield: 480,
+    speed: 30,
+    armor: 16,
+    reward: 140,
+    coreDmg: 8,
+    radius: 18,
+    color: "#ec4899",
+    trait: "周期展开奇点护盾脉冲并召唤裂隙子嗣，抵消 65% 减速控制",
+    counter: "星穹信标易伤标记 + 光棱聚焦塔 / 歼星电磁炮集火"
+  }
 };
 
-export const CODEX_ENEMY_ORDER = ["scout", "walker", "sprinter", "bastion", "mender", "splitter", "shielder", "phantom", "harbinger", "titan"];
+export const CODEX_ENEMY_ORDER = ["scout", "walker", "sprinter", "bastion", "mender", "splitter", "shielder", "phantom", "harbinger", "titan", "overlord"];
 
 export const TERRAIN_CODEX_ITEMS = [
   { title: "战术增幅台（金框地面）", badge: "炮塔增益", desc: "部署在金框增幅台上的任何炮塔获得 伤害 +25% 与 射程 +15% 的永久增益，升级后同样享受加成。" },

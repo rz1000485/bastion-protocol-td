@@ -87,6 +87,45 @@ export function renderEnemyPortrait(pCanvas, typeId, unlocked) {
     pctx.lineWidth = 2.8; pctx.strokeStyle = unlocked ? "#facc15" : "#475569";
     pctx.strokeRect(-r, -r * 0.84, r * 2, r * 1.68);
     if (unlocked) { pctx.fillStyle = "#facc15"; pctx.beginPath(); pctx.arc(4, 0, 6.5, 0, Math.PI * 2); pctx.fill(); }
+  } else if (typeId === "overlord") {
+    if (unlocked) {
+      pctx.strokeStyle = "rgba(244, 114, 182, 0.8)";
+      pctx.lineWidth = 1.8;
+      pctx.setLineDash([4, 3]);
+      pctx.beginPath(); pctx.arc(0, 0, r + 5, 0, Math.PI * 2); pctx.stroke();
+      pctx.setLineDash([]);
+    }
+    pctx.fillStyle = unlocked ? "#831843" : (palette.isLight ? "#9ca3af" : "#334155");
+    pctx.strokeStyle = unlocked ? "#f472b6" : (palette.isLight ? "#6b7280" : "#475569");
+    pctx.lineWidth = 2.2;
+    pctx.beginPath();
+    pctx.moveTo(r + 4, 0);
+    pctx.lineTo(r * 0.25, -r * 0.98);
+    pctx.lineTo(-r * 0.72, -r * 0.84);
+    pctx.lineTo(-r * 0.45, -r * 0.3);
+    pctx.lineTo(-r * 0.96, 0);
+    pctx.lineTo(-r * 0.45, r * 0.3);
+    pctx.lineTo(-r * 0.72, r * 0.84);
+    pctx.lineTo(r * 0.25, r * 0.98);
+    pctx.closePath();
+    pctx.fill(); pctx.stroke();
+    if (unlocked) {
+      pctx.fillStyle = "#ec4899";
+      pctx.beginPath();
+      pctx.moveTo(r + 1, -2);
+      pctx.lineTo(r * 0.45, -r * 0.5);
+      pctx.lineTo(-r * 0.4, -r * 0.4);
+      pctx.lineTo(-r * 0.2, 0);
+      pctx.lineTo(-r * 0.4, r * 0.4);
+      pctx.lineTo(r * 0.45, r * 0.5);
+      pctx.lineTo(r + 1, 2);
+      pctx.closePath();
+      pctx.fill();
+      pctx.fillStyle = "#fde047";
+      pctx.beginPath(); pctx.arc(2, 0, 5.5, 0, Math.PI * 2); pctx.fill();
+      pctx.fillStyle = "#831843";
+      pctx.beginPath(); pctx.arc(3.2, 0, 2.1, 0, Math.PI * 2); pctx.fill();
+    }
   }
   if (!unlocked) {
     pctx.fillStyle = palette.isLight ? "#1f2937" : "#f8fafc";
